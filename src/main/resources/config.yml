@@ -1,12 +1,17 @@
-# Resource pack — served automatically by the plugin
-# The plugin bundles the pack and hosts it via a built-in HTTP server.
-# port: the port the HTTP server listens on (default 8163)
-# host: the hostname/IP players use to download the pack
-#       leave blank for "localhost" (local testing)
-#       set to your server's public IP or domain for production
+# Resource pack — generated and served automatically by the plugin (no server.properties setup)
+# The plugin bundles the pack and hosts it via a built-in HTTP server, then sends it to every
+# player on join. Players download it from THEIR computer, so the address must be public.
+# port: TCP port of the built-in HTTP server (default 8163). Open it in the firewall/host panel.
+#       If it's taken (e.g. Survival and Lifesteal on one machine) the next free port is used
+#       and logged; better: give each server its own port (e.g. 8163 and 8164).
+# host: public IP/domain of THIS machine. Blank = use server-ip, else the address each player
+#       connected with (works when the proxy and this server share a machine/IP).
+# url:  optional full URL when the pack is hosted elsewhere (reverse proxy/CDN). When set, the
+#       built-in server is not started; upload plugins/Joshymc/resourcepack.zip after updates.
 resource-pack:
   port: 8163
   host: ""
+  url: ""
 
 # Optional override for the prefix on link messages. Leave empty to use the
 # standard gold-gradient "SERVER »" prefix every other plugin message uses.
