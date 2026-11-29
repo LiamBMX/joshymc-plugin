@@ -1307,6 +1307,20 @@ spawn-world:
   paste-y: 64
   paste-z: 0
 
+# End Gateway beams (issue #1614). Decorative End Gateways keep their block and starry
+# texture, but never show the purple beam (the 10s "spawning" beam or the one every 2 minutes).
+# Works by keeping the gateway's age in a beam-free range; nothing is removed or replaced.
+# A player or entity actually teleporting through a gateway still makes it beam (vanilla).
+end-gateway-beams:
+  enabled: true
+  # Suppress beams in the worlds listed under spawn-worlds.
+  suppress-in-spawn: true
+  # true = also suppress in every End-dimension world (the natural gateways). false = End worlds
+  # are never touched, even when listed below.
+  affect-natural-gateways: false
+  spawn-worlds:
+    - spawn
+
 # Worlds where player-vs-player COLLISIONS are disabled by default.
 # Players standing on the same block / running through each other won't push.
 # Exceptions: collisions are auto-RE-ENABLED whenever a player is
