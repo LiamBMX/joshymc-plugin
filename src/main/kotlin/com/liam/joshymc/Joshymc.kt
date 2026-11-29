@@ -491,6 +491,8 @@ class Joshymc : JavaPlugin() {
         private set
     lateinit var spawnDecorationManager: SpawnDecorationManager
         private set
+    lateinit var endGatewayBeamManager: com.liam.joshymc.endgateway.EndGatewayBeamManager
+        private set
     lateinit var spawnWorldManager: SpawnWorldManager
         private set
     lateinit var timezoneManager: TimezoneManager
@@ -851,6 +853,9 @@ class Joshymc : JavaPlugin() {
         fakeBaseManager.start()
         if (isFeatureEnabled("voting")) voteManager.start()
         spawnDecorationManager.start()
+        // After the spawn world is loaded; also picks up worlds loaded later (WorldLoadEvent).
+        endGatewayBeamManager = com.liam.joshymc.endgateway.EndGatewayBeamManager(this)
+        endGatewayBeamManager.start()
         eventManager.start()
         // After items (it sells registered candies), economy, Mod Mode and the event world.
         if (isFeatureEnabled("candy-shop")) candyShopManager.start()
@@ -963,6 +968,7 @@ class Joshymc : JavaPlugin() {
         shutdown.step("lifestealCombatManager.stop", { ::lifestealCombatManager.isInitialized }) { lifestealCombatManager.stop() }
         shutdown.step("lifestealProgressionManager.stop", { ::lifestealProgressionManager.isInitialized }) { lifestealProgressionManager.stop() }
         shutdown.step("spawnDecorationManager.stop", { ::spawnDecorationManager.isInitialized }) { spawnDecorationManager.stop() }
+        shutdown.step("endGatewayBeamManager.stop", { ::endGatewayBeamManager.isInitialized }) { endGatewayBeamManager.stop() }
         shutdown.step("passiveEnchantListener.stop", { ::listenerManager.isInitialized }) { listenerManager.passiveEnchantListener?.stop() }
         shutdown.step("quickHitListener.stop", { ::listenerManager.isInitialized }) { listenerManager.quickHitListener?.stop() }
         shutdown.step("thrownTridentVisualListener.stop", { ::listenerManager.isInitialized }) { listenerManager.thrownTridentVisualListener?.stop() }
@@ -1060,6 +1066,7 @@ class Joshymc : JavaPlugin() {
         safe("npcManager.stop") { npcManager.stop() }
         safe("crateManager.stop") { crateManager.stop() }
         safe("backCosmeticManager.stop") { backCosmeticManager.stop() }
+        safe("endGatewayBeamManager.stop") { if (::endGatewayBeamManager.isInitialized) endGatewayBeamManager.stop() }
         safe("auctionManager.stop") { auctionManager.stop() }
         safe("giveawayManager.stop") { giveawayManager.stop() }
         safe("giftManager.stop") { giftManager.stop() }
@@ -1132,6 +1139,8 @@ class Joshymc : JavaPlugin() {
         safe("crateManager.start") { crateManager.start() }
         // Re-reads back-cosmetics settings, re-registers its listener and follow task.
         safe("backCosmeticManager.start") { backCosmeticManager.start() }
+        // Re-reads end-gateway-beams and rediscovers gateways in loaded chunks.
+        safe("endGatewayBeamManager.start") { if (::endGatewayBeamManager.isInitialized) endGatewayBeamManager.start() }
         safe("auctionManager.start") { auctionManager.start() }
         if (isFeatureEnabled("giveaways")) safe("giveawayManager.start") { giveawayManager.start() }
         if (isFeatureEnabled("gift")) safe("giftManager.start") { giftManager.start() }
