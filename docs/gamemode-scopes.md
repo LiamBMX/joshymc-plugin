@@ -160,6 +160,17 @@ to, on any server:
   stay as they are. Note that the Lifesteal-blacklisted commands (`/fly`, `/heal`, `/feed`, `/god`,
   `/back`, `/repair`) also work in Lifesteal for holders, so grant the node to trusted staff only;
   kills made while flying or in God Mode still earn nothing (competitive eligibility is unchanged).
+- **Gamemode-scoped custom items (issue #1624)**: `/joshymc give` refused Survival-only items (the
+  Viking/Krampus/Snowman sets, Bat Wings, …) wherever Survival is locked away, bypass or not: the
+  command ran, then `handleGive` rejected the item with a bare `isAllowed(scope, target.world)`.
+  Staff item grants now go through `gamemodeLockManager.itemGrantAllowed(scope, sender, recipient)`
+  (Bukkit-free `GamemodeIsolation.itemGrantAllowed`): allowed when the isolation rule allows it, or
+  when **both** the sender and the recipient hold the bypass (a self-give is both). A bypassing staff
+  member therefore can't hand another gamemode's item to an ordinary player, and console (no bypass)
+  keeps the old rule. `joshymc.give` is still required. Every custom item is registered on every
+  server, so the item is the real definition (id, model, name, lore). Gameplay sources (crate and
+  lootbox rewards, the Event Shop catalog) keep their gamemode checks: they hand items to ordinary
+  players.
 
 ## Limitations and future work
 

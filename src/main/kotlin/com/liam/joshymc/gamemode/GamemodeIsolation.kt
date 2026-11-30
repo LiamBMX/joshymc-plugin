@@ -51,6 +51,23 @@ object GamemodeIsolation {
     fun commandAllowed(scope: GamemodeScope, current: ServerGamemode, locked: Set<ServerGamemode>, bypass: Boolean): Boolean =
         bypass || allowed(scope, current, locked)
 
+    /**
+     * Issue #1624: may a staff grant (e.g. `/joshymc give`) hand a custom item of [scope] to a
+     * recipient standing in [recipient]? Unscoped items always; otherwise the isolation rule, or the
+     * [BYPASS_PERMISSION] held by **both** the sender ([senderBypass]) and the recipient
+     * ([recipientBypass]); a self-grant is both. So a bypassing staff member can give themselves (or
+     * another bypassing player) a Survival-only item on Lifesteal and vice versa, but never an
+     * ordinary player. Console has no bypass, so its grants keep following the isolation rule. Only
+     * gamemode availability: the grant permission and everything else still apply.
+     */
+    fun itemGrantAllowed(
+        scope: GamemodeScope?,
+        recipient: ServerGamemode,
+        locked: Set<ServerGamemode>,
+        senderBypass: Boolean,
+        recipientBypass: Boolean,
+    ): Boolean = scope == null || allowed(scope, recipient, locked) || (senderBypass && recipientBypass)
+
     /** Issue #1622: lets a player run JoshyMC commands whatever gamemode they're assigned to (default false). */
     const val BYPASS_PERMISSION = "joshymc.gamemode.free"
 }
