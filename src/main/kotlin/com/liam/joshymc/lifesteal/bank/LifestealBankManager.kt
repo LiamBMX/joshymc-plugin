@@ -117,7 +117,7 @@ class LifestealBankManager(private val plugin: Joshymc) {
     /** Why [player] can't use the bank at all right now (server state), or null. Live player state is [accessBlock]. */
     fun unavailableReason(): String? = when {
         !hosted -> "The bank only exists on the Lifesteal server."
-        !economyIsLifesteal -> "The bank is unavailable on this server (its coin balances aren't Lifesteal's)."
+        !economyIsLifesteal -> "The bank is unavailable on this server (its ${com.liam.joshymc.currency.CurrencyDisplay.main().singular} balances aren't Lifesteal's)."
         !tablesReady -> "The bank is unavailable right now. Please tell staff."
         else -> null
     }

@@ -239,4 +239,8 @@ class CreditsManager(private val plugin: Joshymc) : Listener {
     fun format(amount: Double): String {
         return formatter.format(amount)
     }
+
+    /** The amount with this server's premium currency name (issue #1620): "100 Credits" / "1 Soulstone". */
+    fun formatAmount(amount: Double): String =
+        com.liam.joshymc.currency.CurrencyDisplay.premiumAmount(format(amount), amount)
 }

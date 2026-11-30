@@ -29,6 +29,13 @@ class AdminBalanceCommand(private val plugin: Joshymc) {
     enum class Currency(val label: String, val scale: Int, val max: BigDecimal) {
         COINS("Coins", 2, BigDecimal("10000000000000")),     // 10T: cents stay exact in a double
         CREDITS("Credits", 1, BigDecimal.valueOf(CreditsManager.MAX_AMOUNT.toLong())),
+        ;
+
+        /** What players read (issue #1620): Coins/Credits, Dabloons/Soulstones on Lifesteal. [label] stays for logs. */
+        val displayName: String get() = when (this) {
+            COINS -> com.liam.joshymc.currency.CurrencyDisplay.mainPlural()
+            CREDITS -> com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()
+        }
     }
 
     enum class Operation { REMOVE, SET }
@@ -106,7 +113,7 @@ class AdminBalanceCommand(private val plugin: Joshymc) {
             }
         } catch (e: Exception) {
             plugin.logger.severe("[AdminBalance] ${operation.name} ${currency.label} for $targetName ($targetUuid) by ${sender.name} failed: ${e.message}")
-            Msg.error(sender, "Could not update $targetName's ${currency.label}: database error. Nothing was changed.", category)
+            Msg.error(sender, "Could not update $targetName's ${currency.displayName}: database error. Nothing was changed.", category)
             return
         }
 
@@ -138,7 +145,7 @@ class AdminBalanceCommand(private val plugin: Joshymc) {
                 .append(newBalance)
             Operation.SET -> Component.text("Set ", NamedTextColor.GREEN)
                 .append(name)
-                .append(Component.text(if (currency == Currency.COINS) "'s balance to " else "'s Credits balance to ", NamedTextColor.GREEN))
+                .append(Component.text(if (currency == Currency.COINS) "'s balance to " else "'s ${currency.displayName} balance to ", NamedTextColor.GREEN))
                 .append(amountText(currency, change.current))
                 .append(Component.text(" (was ", NamedTextColor.GRAY))
                 .append(amountText(currency, change.previous))
@@ -148,7 +155,7 @@ class AdminBalanceCommand(private val plugin: Joshymc) {
 
     private fun amountText(currency: Currency, amount: Double): Component = when (currency) {
         Currency.COINS -> Component.text(format(currency, amount), NamedTextColor.GOLD)
-        Currency.CREDITS -> Component.text("${format(currency, amount)} Credits", NamedTextColor.AQUA)
+        Currency.CREDITS -> Component.text(plugin.creditsManager.formatAmount(amount), NamedTextColor.AQUA)
     }
 
     private fun format(currency: Currency, amount: Double): String = when (currency) {

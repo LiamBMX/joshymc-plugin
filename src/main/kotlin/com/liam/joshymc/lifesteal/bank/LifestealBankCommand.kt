@@ -67,8 +67,8 @@ class LifestealBankCommand(private val plugin: Joshymc) : CommandExecutor, TabCo
             "&6&lProtected Bank &7(Lifesteal)",
             "&e/bank &7- open the bank",
             "&e/bank balance &7- your wallet and bank",
-            "&e/bank deposit <amount|all> &7- protect coins from PvP",
-            "&e/bank withdraw <amount|all> &7- move coins back to your wallet",
+            "&e/bank deposit <amount|all> &7- protect ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} from PvP",
+            "&e/bank withdraw <amount|all> &7- move ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} back to your wallet",
         )
         if (sender.hasPermission(ADMIN_PERMISSION)) lines += "&e/bank admin &7- staff tools"
         lines.forEach { sender.sendMessage(plugin.commsManager.parseLegacy(it)) }
@@ -162,7 +162,7 @@ class LifestealBankCommand(private val plugin: Joshymc) : CommandExecutor, TabCo
                         Msg.success(sender, "Marked failed transaction #$id as reviewed.")
                     } else Msg.error(sender, "No unreviewed failed transaction #$id.")
                 }
-                "summary" -> line("&7Coins held in all Lifesteal banks: &a${BountyMoney.format(manager.store.totalBankCents())}")
+                "summary" -> line("&7${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} held in all Lifesteal banks: &a${BountyMoney.format(manager.store.totalBankCents())}")
                 "add", "remove" -> adjust(sender, args)
                 else -> {
                     line("&6&lBank admin")

@@ -72,7 +72,7 @@ class EcoCommand(private val plugin: Joshymc) : CommandExecutor, TabCompleter {
             false
         }
         if (!deposited) {
-            Msg.error(sender, "Could not give Coins to ${target.name}. Nothing was changed.")
+            Msg.error(sender, "Could not give ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} to ${target.name}. Nothing was changed.")
             return true
         }
 

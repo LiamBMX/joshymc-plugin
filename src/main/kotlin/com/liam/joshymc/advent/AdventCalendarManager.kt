@@ -434,8 +434,8 @@ class AdventCalendarManager(private val plugin: Joshymc) : Listener {
     }
 
     fun describe(spec: PurchaseRewards.Spec): String = when (spec.kind) {
-        PurchaseRewards.Kind.COINS -> "${NUMBER.format(spec.param.toDouble())} Coins"
-        PurchaseRewards.Kind.CREDITS -> "${NUMBER.format(spec.param.toDouble())} Credits"
+        PurchaseRewards.Kind.COINS -> com.liam.joshymc.currency.CurrencyDisplay.mainAmountWord(NUMBER.format(spec.param.toDouble()), spec.param.toDouble())
+        PurchaseRewards.Kind.CREDITS -> com.liam.joshymc.currency.CurrencyDisplay.premiumAmount(NUMBER.format(spec.param.toDouble()), spec.param.toDouble())
         PurchaseRewards.Kind.TOKENS -> "${spec.quantity} Token${if (spec.quantity == 1) "" else "s"}"
         PurchaseRewards.Kind.CRATE_KEY -> {
             val crate = plugin.crateManager.getCrate(plugin.crateManager.resolveCrateId(spec.param))
@@ -450,7 +450,7 @@ class AdventCalendarManager(private val plugin: Joshymc) : Listener {
 
     private fun pretty(id: String) = id.split('_', '-').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(Locale.ROOT) } }
 
-    fun credits(amount: Double) = "${plugin.creditsManager.format(amount)} Credits"
+    fun credits(amount: Double) = plugin.creditsManager.formatAmount(amount)
 
     fun dateText(at: java.time.ZonedDateTime?): String = at?.format(DATE) ?: "a date staff will announce"
 

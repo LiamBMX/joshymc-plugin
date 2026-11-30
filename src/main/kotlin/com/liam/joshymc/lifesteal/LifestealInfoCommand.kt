@@ -56,8 +56,8 @@ class LifestealInfoCommand(private val plugin: Joshymc) {
         if (plugin.lifestealRankedQueueManager.commandVisibleTo(sender)) command(sender, "/ranked", "Ranked Team Wars")
         // Issue #1578: the coin systems only run where this server's economy is Lifesteal's.
         if (plugin.lifestealBankManager.economyIsLifesteal) {
-            command(sender, "/bank", "keep coins in your Protected Bank, safe from PvP")
-            command(sender, "/bounty", "put coins on a player's head")
+            command(sender, "/bank", "keep ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} in your Protected Bank, safe from PvP")
+            command(sender, "/bounty", "put ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} on a player's head")
             command(sender, "/quests", "Daily and Weekly quests")
         }
         command(sender, "/achievements", "your achievements and rewards")

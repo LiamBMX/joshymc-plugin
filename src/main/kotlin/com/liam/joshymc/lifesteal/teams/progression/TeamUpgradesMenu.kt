@@ -131,7 +131,7 @@ class TeamUpgradesMenu(private val plugin: Joshymc) {
         gui.setItem(42, GuiStyle.item(Material.GOLD_BLOCK, text("Team Bank", NamedTextColor.GOLD), listOf(
             text("Balance: ${BountyMoney.format(snap?.bankCents ?: 0)}", NamedTextColor.GREEN),
             text("Limit: ${BountyMoney.format(perks.bankCapacityCents)}", NamedTextColor.GRAY),
-            text("Coins here only buy team upgrades.", NamedTextColor.DARK_GRAY),
+            text("${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} here only buy team upgrades.", NamedTextColor.DARK_GRAY),
             Component.empty(), text("Click to deposit", NamedTextColor.YELLOW),
         ))) { p, _ -> GuiStyle.clickSound(p); openBank(p) }
 
@@ -303,7 +303,7 @@ class TeamUpgradesMenu(private val plugin: Joshymc) {
         gui.setItem(4, GuiStyle.item(Material.BEACON, text("Team Milestones", NamedTextColor.LIGHT_PURPLE), listOf(
             text("Your team is Level $level.", NamedTextColor.GRAY),
             text("Each milestone can be claimed once per team.", NamedTextColor.GRAY),
-            text("Coins go to the team bank.", NamedTextColor.GRAY),
+            text("${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} go to the team bank.", NamedTextColor.GRAY),
         )))
         val slots = (10..16) + (19..25) + (28..34) + (37..43)
         shown.take(slots.size).forEachIndexed { index, milestone ->
@@ -345,8 +345,8 @@ class TeamUpgradesMenu(private val plugin: Joshymc) {
             text("Balance: ${BountyMoney.format(balance)}", NamedTextColor.GREEN),
             text("Limit: ${BountyMoney.format(perks.bankCapacityCents)}", NamedTextColor.GRAY),
             Component.empty(),
-            text("Any member can deposit their own coins.", NamedTextColor.GRAY),
-            text("Coins can only be spent on team upgrades:", NamedTextColor.YELLOW),
+            text("Any member can deposit their own ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()}.", NamedTextColor.GRAY),
+            text("${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} can only be spent on team upgrades:", NamedTextColor.YELLOW),
             text("they can't be withdrawn and stay with the", NamedTextColor.YELLOW),
             text("team, even if you leave or it disbands.", NamedTextColor.YELLOW),
         )))

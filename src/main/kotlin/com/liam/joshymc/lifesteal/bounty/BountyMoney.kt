@@ -102,13 +102,24 @@ object BountyMoney {
         return BigDecimal.valueOf(cents).movePointLeft(2).toDouble()
     }
 
-    /** `$10,000` for whole coins, `$10,000.50` otherwise. Exact (no floating point). */
+    /**
+     * `$10,000` for whole coins, `$10,000.50` otherwise; on Lifesteal (issue #1620) `10,000 Dabloons`,
+     * `1 Dabloon`. Exact (no floating point).
+     */
     fun format(cents: Long): String {
         val negative = cents < 0
+        val body = formatNumber(kotlin.math.abs(cents))
+        val label = com.liam.joshymc.currency.CurrencyDisplay.main()
+        val oneCoin = cents == 100L || cents == -100L
+        return (if (negative) "-" else "") + label.amount(body, if (oneCoin) 1.0 else 2.0)
+    }
+
+    /** The number alone, `10,000` / `10,000.50`: what a player types back into a command. */
+    fun formatNumber(cents: Long): String {
         val abs = BigDecimal.valueOf(cents).abs().movePointLeft(2).setScale(2, RoundingMode.UNNECESSARY)
         val whole = abs.toBigInteger().toString().reversed().chunked(3).joinToString(",").reversed()
         val fraction = abs.remainder(BigDecimal.ONE).movePointRight(2).toInt()
         val body = if (fraction == 0) whole else "$whole.${fraction.toString().padStart(2, '0')}"
-        return (if (negative) "-$" else "$") + body
+        return (if (cents < 0) "-" else "") + body
     }
 }

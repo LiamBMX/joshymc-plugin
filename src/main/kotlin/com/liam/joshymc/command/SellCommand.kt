@@ -180,7 +180,7 @@ class SellCommand(private val plugin: Joshymc) : CommandExecutor, TabCompleter, 
                 )
                 meta.lore(listOf(
                     Component.empty(),
-                    Component.text("$" + plugin.economyManager.formatShort(estimate), NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false),
+                    Component.text(plugin.economyManager.formatShortMoney(estimate), NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false),
                     Component.empty()
                 ))
             }
@@ -324,7 +324,7 @@ class SellCommand(private val plugin: Joshymc) : CommandExecutor, TabCompleter, 
         var message = Component.text("Sold ", NamedTextColor.GREEN)
             .append(Component.text("${"%,d".format(soldCount)} items", NamedTextColor.WHITE))
             .append(Component.text(" for ", NamedTextColor.GREEN))
-            .append(Component.text("$" + plugin.economyManager.formatShort(total), NamedTextColor.GOLD))
+            .append(Component.text(plugin.economyManager.formatShortMoney(total), NamedTextColor.GOLD))
             .append(Component.text(".", NamedTextColor.GREEN))
 
         if (returnedCount > 0) {

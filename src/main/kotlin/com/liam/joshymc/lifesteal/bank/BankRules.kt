@@ -73,14 +73,18 @@ object BankRules {
 
     enum class Direction(val id: String) { DEPOSIT("deposit"), WITHDRAW("withdraw") }
 
-    enum class Refusal(val message: String) {
+    enum class Refusal(private val raw: String) {
         INVALID_AMOUNT("That amount can't be moved."),
         ZERO("There's nothing to move."),
         FEE_EXCEEDS_AMOUNT("That amount is too small to cover the fee."),
-        INSUFFICIENT_WALLET("You don't have that many coins in your wallet."),
-        INSUFFICIENT_BANK("You don't have that many coins in your bank."),
+        INSUFFICIENT_WALLET("You don't have that many {coins} in your wallet."),
+        INSUFFICIENT_BANK("You don't have that many {coins} in your bank."),
         CAPACITY("Your bank is full."),
         TOO_LARGE("That would make your balance too large to process."),
+        ;
+
+        /** Issue #1620: this server's currency name. */
+        val message: String get() = com.liam.joshymc.currency.CurrencyDisplay.fill(raw)
     }
 
     /** What one transfer does: [amountCents] leaves the source, [feeCents] is the sink, [netCents] arrives. */
@@ -186,9 +190,13 @@ object BankRules {
     // ── Coin shielding (issue #1548, LS-ECO-02) ─────────────
 
     /** Other ways of moving wallet coins out of PvP reach, judged like a bank deposit. */
-    enum class ShieldAction(val verb: String) {
-        BOUNTY_CONTRIBUTION("add coins to a bounty"),
+    enum class ShieldAction(private val rawVerb: String) {
+        BOUNTY_CONTRIBUTION("add {coins} to a bounty"),
         TEAM_BANK_DEPOSIT("deposit into the team bank"),
+        ;
+
+        /** Issue #1620: this server's currency name. */
+        val verb: String get() = com.liam.joshymc.currency.CurrencyDisplay.fill(rawVerb)
     }
 
     /**
@@ -237,7 +245,7 @@ object BankRules {
             com.liam.joshymc.lifesteal.eligibility.CompetitiveEligibility.Verdict.Eligible,
     )
 
-    enum class StealRefusal(val log: String, val killerMessage: String?) {
+    enum class StealRefusal(val log: String, private val rawKillerMessage: String?) {
         DISABLED("coin stealing is disabled", null),
         NOT_PVP("not a player kill", null),
         INELIGIBLE_ATTACKER("the killer used staff abilities or over-limit enchantments", null),
@@ -246,11 +254,15 @@ object BankRules {
         NOT_LAUNCHED("the season hasn't launched", null),
         GRACE_PERIOD("grace period", null),
         PROGRESSION_UNKNOWN("launch progression unknown", null),
-        TEAMMATES("teammates or allies", "&7Teammates and allies don't steal coins from each other."),
+        TEAMMATES("teammates or allies", "&7Teammates and allies don't steal {coins} from each other."),
         TEAM_UNKNOWN("team membership unknown", null),
         SHARED_CONNECTION("killer and victim share a connection (pvp-coins.block-shared-connections)", null),
-        COOLDOWN("same victim cooldown", "&7You stole coins from this player recently, so this kill moved none."),
+        COOLDOWN("same victim cooldown", "&7You stole {coins} from this player recently, so this kill moved none."),
         NOTHING("the victim's wallet had nothing to steal", null),
+        ;
+
+        /** Issue #1620: this server's currency name. */
+        val killerMessage: String? get() = rawKillerMessage?.let { com.liam.joshymc.currency.CurrencyDisplay.fill(it) }
     }
 
     sealed interface Eligibility {

@@ -369,6 +369,9 @@ class Joshymc : JavaPlugin() {
         private set
     lateinit var networkIdentityManager: com.liam.joshymc.network.NetworkIdentityManager
         private set
+    /** Issue #1620: Coins/Credits on Survival, Dabloons/Soulstones on Lifesteal (display names only). */
+    lateinit var currencyNamesManager: com.liam.joshymc.currency.CurrencyNamesManager
+        private set
     lateinit var transferManager: com.liam.joshymc.network.transfer.TransferManager
         private set
     lateinit var lifestealConfigManager: com.liam.joshymc.lifesteal.LifestealConfigManager
@@ -529,6 +532,8 @@ class Joshymc : JavaPlugin() {
         // First, so every manager sees this server's id and primary flag (issue #1323).
         networkIdentityManager = com.liam.joshymc.network.NetworkIdentityManager(this)
         networkIdentityManager.load()
+        currencyNamesManager = com.liam.joshymc.currency.CurrencyNamesManager(this)
+        currencyNamesManager.load()
         // Issue #1336: lifesteal.yml, only on servers that run Lifesteal. No database, never fails startup.
         lifestealConfigManager = com.liam.joshymc.lifesteal.LifestealConfigManager(this)
         lifestealConfigManager.load()
@@ -1111,6 +1116,7 @@ class Joshymc : JavaPlugin() {
         safe("reloadConfig") { reloadConfig() }
         // Before anything that starts primary-only work (Discord group sync, the bot).
         safe("networkIdentityManager.load") { networkIdentityManager.load() }
+        safe("currencyNamesManager.load") { currencyNamesManager.load() }
         safe("lifestealConfigManager.load") { lifestealConfigManager.load() }
         safe("ProfanityFilter.load") { ProfanityFilter.load(this) }
 

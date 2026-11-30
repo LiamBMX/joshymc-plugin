@@ -60,7 +60,7 @@ class CreditVoucherManager(private val plugin: Joshymc) {
             )
             meta.lore(listOf(
                 Component.text("Right-click to redeem", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                Component.text("Reward: $amount Credits", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false)
+                Component.text("Reward: ${com.liam.joshymc.currency.CurrencyDisplay.premiumAmount(amount.toString(), amount.toDouble())}", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false)
             ))
             meta.persistentDataContainer.set(voucherTypeKey, PersistentDataType.STRING, "credit")
             meta.persistentDataContainer.set(voucherAmountKey, PersistentDataType.INTEGER, amount)
@@ -215,7 +215,7 @@ class CreditVoucherManager(private val plugin: Joshymc) {
 
             plugin.commsManager.send(
                 player,
-                Component.text("You redeemed ${plugin.creditsManager.format(amount.toDouble())} Credits!", NamedTextColor.GREEN),
+                Component.text("You redeemed ${plugin.creditsManager.formatAmount(amount.toDouble())}!", NamedTextColor.GREEN),
                 CommunicationsManager.Category.ECONOMY
             )
         } finally {

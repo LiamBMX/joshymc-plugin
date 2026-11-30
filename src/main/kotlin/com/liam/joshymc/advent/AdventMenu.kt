@@ -88,9 +88,9 @@ class AdventMenu(private val plugin: Joshymc) {
             Component.text("Confirm Purchase", NamedTextColor.GREEN, TextDecoration.BOLD),
             listOf(
                 line("Cost: ", manager.credits(price), NamedTextColor.AQUA),
-                line("Your Credits: ", manager.credits(balance), if (canPay) NamedTextColor.AQUA else NamedTextColor.RED),
+                line("Your ${com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()}: ", manager.credits(balance), if (canPay) NamedTextColor.AQUA else NamedTextColor.RED),
                 Component.empty(),
-                Component.text(if (canPay) "Click to unlock this present." else "You don't have enough Credits.", if (canPay) NamedTextColor.YELLOW else NamedTextColor.RED),
+                Component.text(if (canPay) "Click to unlock this present." else "You don't have enough ${com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()}.", if (canPay) NamedTextColor.YELLOW else NamedTextColor.RED),
             ),
         )) { p, _ -> claim(p, view.year, day.day, price) }
         gui.setItem(13, present(view, day, s, preview = true))
@@ -178,7 +178,7 @@ class AdventMenu(private val plugin: Joshymc) {
         lore += Component.empty()
         val claimed = view.days.count { it.state == DayState.CLAIMED }
         lore += line("Opened: ", "$claimed/${AdventRules.DAYS}", NamedTextColor.WHITE)
-        lore += line("Your Credits: ", manager.credits(plugin.creditsManager.getBalance(player.uniqueId)), NamedTextColor.AQUA)
+        lore += line("Your ${com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()}: ", manager.credits(plugin.creditsManager.getBalance(player.uniqueId)), NamedTextColor.AQUA)
         view.nextUnlockAt?.let { lore += line("Next present: ", manager.dateText(it), NamedTextColor.WHITE) }
         if (view.manual) lore += Component.text("Opened manually by staff.", NamedTextColor.DARK_GRAY)
         lore += Component.empty()

@@ -88,7 +88,7 @@ class LifestealBankMenu(private val plugin: Joshymc, private val manager: Lifest
         val coins = manager.coinSettings
         val gui = CustomGui(plugin.commsManager.parseLegacy(s.gui.title), L.MAIN_SIZE)
 
-        gui.setItem(L.SUMMARY_SLOT, GuiStyle.skull(player, text("Your Coins", NamedTextColor.GOLD), listOfNotNull(
+        gui.setItem(L.SUMMARY_SLOT, GuiStyle.skull(player, text("Your ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()}", NamedTextColor.GOLD), listOfNotNull(
             line("Wallet: ", BountyMoney.format(balances.walletCents)),
             line("Protected Bank: ", BountyMoney.format(balances.bankCents), NamedTextColor.GREEN),
             capacity?.let { line("Capacity: ", "${BountyMoney.format(balances.bankCents)} / ${BountyMoney.format(it)}", NamedTextColor.WHITE) }
@@ -97,24 +97,24 @@ class LifestealBankMenu(private val plugin: Joshymc, private val manager: Lifest
         )))
 
         gui.setItem(L.DEPOSIT_HEADER_SLOT, GuiStyle.item(Material.HOPPER, text("Deposit", NamedTextColor.GREEN), listOf(
-            text("Move coins from your wallet"), text("into your protected bank."),
+            text("Move ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} from your wallet"), text("into your protected bank."),
             if (depositsOpen) line("Fee: ", BankRules.formatBps(s.depositFeeBps), NamedTextColor.WHITE) else text("Deposits are turned off right now.", NamedTextColor.RED),
         )))
         gui.setItem(L.WITHDRAW_HEADER_SLOT, GuiStyle.item(Material.DISPENSER, text("Withdraw", NamedTextColor.AQUA), listOf(
-            text("Move coins from your bank"), text("back into your wallet."),
+            text("Move ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} from your bank"), text("back into your wallet."),
             line("Fee: ", BankRules.formatBps(s.withdrawalFeeBps), NamedTextColor.WHITE),
         )))
         amountButtons(gui, BankRules.Direction.DEPOSIT, L.DEPOSIT_SLOTS, balances.walletCents, depositsOpen)
         amountButtons(gui, BankRules.Direction.WITHDRAW, L.WITHDRAW_SLOTS, balances.bankCents, true)
 
-        gui.setItem(L.PVP_INFO_SLOT, GuiStyle.item(Material.IRON_SWORD, text("PvP Coin Loss", NamedTextColor.RED), when {
-            coins == null || !coins.enabled -> listOf(text("Coin stealing is off right now."), text("Nothing is lost on death."))
+        gui.setItem(L.PVP_INFO_SLOT, GuiStyle.item(Material.IRON_SWORD, text("PvP ${com.liam.joshymc.currency.CurrencyDisplay.main().singular} Loss", NamedTextColor.RED), when {
+            coins == null || !coins.enabled -> listOf(text("${com.liam.joshymc.currency.CurrencyDisplay.main().singular} stealing is off right now."), text("Nothing is lost on death."))
             else -> listOfNotNull(
                 text("When another player kills you in PvP,"),
                 text("they take ", NamedTextColor.GRAY).append(text(BankRules.formatBps(coins.walletLossBps), NamedTextColor.RED)).append(text(" of your wallet")),
                 coins.maxPerKillCents?.let { text("(at most ${BountyMoney.format(it)} per death).") },
                 Component.empty(),
-                text("Coins in your bank are protected", NamedTextColor.GREEN),
+                text("${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} in your bank are protected", NamedTextColor.GREEN),
                 text("and can never be stolen.", NamedTextColor.GREEN),
                 Component.empty(),
                 text("You can't bank while in combat", NamedTextColor.DARK_GRAY),

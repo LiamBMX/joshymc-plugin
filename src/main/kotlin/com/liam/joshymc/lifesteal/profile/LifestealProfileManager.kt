@@ -419,7 +419,7 @@ class LifestealProfileManager(private val plugin: Joshymc) {
             onMain {
                 if (ineligible != null || checkFailed) {
                     claiming.remove(lock)
-                    return@onMain done(ClaimOutcome.Refused(ineligible?.let { coinWaitReason(it) } ?: "Couldn't check your coin reward eligibility right now; please try again."))
+                    return@onMain done(ClaimOutcome.Refused(ineligible?.let { coinWaitReason(it) } ?: "Couldn't check your ${com.liam.joshymc.currency.CurrencyDisplay.main().singular} reward eligibility right now; please try again."))
                 }
                 when (start) {
                     is ProfileStore.ClaimStart.Started -> deliver(uuid, player.name, key, start.rewards) { ok ->
@@ -450,7 +450,7 @@ class LifestealProfileManager(private val plugin: Joshymc) {
             e.playtimeMissingMillis.takeIf { it > 0 }?.let { "${HeartRules.formatWait(it)} more active Lifesteal playtime" },
             e.accountAgeMissingMillis.takeIf { it > 0 }?.let { "${HeartRules.formatWait(it)} until your account is old enough" },
         )
-        return "Coin rewards can be claimed once you're eligible. You still need ${missing.joinToString(" and ")}. Your achievement stays completed."
+        return "${com.liam.joshymc.currency.CurrencyDisplay.main().singular} rewards can be claimed once you're eligible. You still need ${missing.joinToString(" and ")}. Your achievement stays completed."
     }
 
     /**

@@ -567,10 +567,20 @@ class LootboxManager(private val plugin: Joshymc) : Listener {
         val icon = base.clone()
         icon.amount = amount.coerceIn(1, icon.maxStackSize.coerceAtLeast(1))
         icon.editMeta { meta ->
-            meta.displayName(legacy(reward.name))
+            meta.displayName(legacy(displayName(reward.type, reward.name)))
             meta.lore(listOf(legacy("&7${rewardAmountText(reward.type, amount, reward.money)}")))
         }
         return icon
+    }
+
+    /**
+     * Issue #1620: a Coins/Credits prize whose configured name is only the currency word ("&6Coins")
+     * shows this server's word ("&6Dabloons"). Display only; lootboxes.yml and stored rows are untouched.
+     */
+    private fun displayName(type: LootboxRewardType?, name: String): String = when (type) {
+        LootboxRewardType.COINS -> com.liam.joshymc.currency.CurrencyDisplay.relabel(name, com.liam.joshymc.currency.CurrencyKind.MAIN)
+        LootboxRewardType.CREDITS -> com.liam.joshymc.currency.CurrencyDisplay.relabel(name, com.liam.joshymc.currency.CurrencyKind.PREMIUM)
+        else -> name
     }
 
     fun iconOf(prize: Prize): ItemStack = decode(prize.icon) ?: ItemStack(Material.CHEST)
@@ -579,7 +589,7 @@ class LootboxManager(private val plugin: Joshymc) : Listener {
 
     private fun rewardAmountText(type: LootboxRewardType, amount: Int, money: Double): String = when (type) {
         LootboxRewardType.COINS -> "Amount: ${plugin.economyManager.format(money)}"
-        LootboxRewardType.CREDITS -> "Amount: ${plain(money)} Credits"
+        LootboxRewardType.CREDITS -> "Amount: ${com.liam.joshymc.currency.CurrencyDisplay.premiumAmount(plain(money), money)}"
         LootboxRewardType.CHAT_TAG -> "Chat tag unlock"
         LootboxRewardType.COMMAND -> "Server reward"
         else -> "Amount: $amount"
@@ -587,10 +597,10 @@ class LootboxManager(private val plugin: Joshymc) : Listener {
 
     /** "3x Diamond", "$500 Coins", "Chat tag ...": how a prize reads in chat. */
     fun describe(row: RewardRow): Component {
-        val name = row.name
+        val name = displayName(row.type, row.name)
         val text = when (row.type) {
             LootboxRewardType.COINS -> "$name &7(${plugin.economyManager.format(row.payload.toDoubleOrNull() ?: 0.0)})"
-            LootboxRewardType.CREDITS -> "$name &7(${row.payload} Credits)"
+            LootboxRewardType.CREDITS -> "$name &7(${com.liam.joshymc.currency.CurrencyDisplay.premiumAmount(row.payload, row.payload.toDoubleOrNull() ?: 0.0)})"
             LootboxRewardType.CHAT_TAG, LootboxRewardType.COMMAND -> name
             else -> "&f${row.amount}x $name"
         }

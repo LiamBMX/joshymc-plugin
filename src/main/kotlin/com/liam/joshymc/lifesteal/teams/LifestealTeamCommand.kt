@@ -115,12 +115,12 @@ class LifestealTeamCommand(private val plugin: Joshymc) : CommandExecutor, TabCo
                 val raw = args.getOrNull(1) ?: return Msg.usage(player, "/team bank deposit <amount>")
                 val cents = when (val parsed = BountyMoney.parse(raw)) {
                     is BountyMoney.Parsed.Ok -> parsed.cents
-                    else -> return Msg.error(player, "'$raw' isn't an amount of coins.")
+                    else -> return Msg.error(player, "'$raw' isn't an amount of ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()}.")
                 }
                 if (!args.getOrNull(2).equals("confirm", ignoreCase = true)) {
                     val amount = BountyMoney.format(cents)
-                    val typed = BountyMoney.format(cents).removePrefix("$").replace(",", "")
-                    return Msg.reply(player, text("Deposit $amount of your coins into the team bank? It can only be spent on team upgrades and is never refunded. ", NamedTextColor.YELLOW)
+                    val typed = BountyMoney.formatNumber(cents).replace(",", "")
+                    return Msg.reply(player, text("Deposit $amount of your ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} into the team bank? It can only be spent on team upgrades and is never refunded. ", NamedTextColor.YELLOW)
                         .append(command("[Confirm]", "/team bank deposit $typed confirm", NamedTextColor.GREEN)))
                 }
                 plugin.lifestealTeamProgressionManager.deposit(player, cents, "deposit:" + java.util.UUID.randomUUID())
@@ -151,7 +151,7 @@ class LifestealTeamCommand(private val plugin: Joshymc) : CommandExecutor, TabCo
             "/team rival remove" to "Withdraw your rivalry (leader)",
             "/ac <message>" to "Chat with your team and its allies",
             "/team upgrades" to "Team Level, upgrades, objectives and milestones",
-            "/team bank [deposit <amount>]" to "The team bank (coins only buy upgrades)",
+            "/team bank [deposit <amount>]" to "The team bank (${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} only buy upgrades)",
             "/team objectives" to "Shared team objectives",
             "/team milestones" to "Team milestone rewards",
             "/team info [team]" to "Show a team",
