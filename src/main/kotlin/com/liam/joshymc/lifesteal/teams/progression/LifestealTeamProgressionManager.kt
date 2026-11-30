@@ -368,7 +368,7 @@ class LifestealTeamProgressionManager(private val plugin: Joshymc) {
     fun deposit(player: Player, cents: Long, reference: String, onDone: (() -> Unit)? = null) {
         unavailableReason(player)?.let { return Msg.error(player, it) }
         val s = settings ?: return
-        if (!economyIsLifesteal) return Msg.error(player, "The team bank is unavailable on this server (its coin balances aren't Lifesteal's).")
+        if (!economyIsLifesteal) return Msg.error(player, "The team bank is unavailable on this server (its ${com.liam.joshymc.currency.CurrencyDisplay.main().singular} balances aren't Lifesteal's).")
         if (!s.bank.depositsEnabled) return Msg.error(player, "Team bank deposits are turned off right now.")
         if (plugin.lifestealTeamManager.teamOf(player.uniqueId) == null) return Msg.error(player, "You're not in a Lifesteal team.")
         if (cents < s.bank.minimumDepositCents) return Msg.error(player, "The smallest deposit is ${BountyMoney.format(s.bank.minimumDepositCents)}.")
@@ -392,7 +392,7 @@ class LifestealTeamProgressionManager(private val plugin: Joshymc) {
                 busy.remove(uuid)
                 val online = Bukkit.getPlayer(uuid) ?: return@main
                 when (result) {
-                    null -> Msg.error(online, "That deposit failed and no coins were taken. Please try again.")
+                    null -> Msg.error(online, "That deposit failed and no ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} were taken. Please try again.")
                     is TeamProgressionStore.DepositResult.Deposited -> {
                         Msg.success(online, "Deposited ${BountyMoney.format(result.cents)} into the team bank. Balance: ${BountyMoney.format(result.balanceAfter)}.")
                         plugin.lifestealTeamManager.team(result.teamId)?.let { team ->

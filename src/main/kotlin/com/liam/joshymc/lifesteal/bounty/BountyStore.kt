@@ -333,16 +333,20 @@ class BountyStore(private val db: SqliteDatabase, private val wallet: Wallet) {
         val liveBlock: (() -> Boolean)? = null,
     )
 
-    enum class Refusal(val message: String) {
+    enum class Refusal(private val raw: String) {
         INVALID_AMOUNT("That amount can't be contributed."),
         SELF("You can't place a bounty on yourself."),
         NEVER_JOINED("That player has never played Lifesteal."),
         TEAMMATE("You can't place a bounty on a teammate."),
-        INSUFFICIENT_FUNDS("You don't have enough coins for that contribution."),
+        INSUFFICIENT_FUNDS("You don't have enough {coins} for that contribution."),
         TOO_LARGE("That would make the bounty too large to process."),
         STALE("That bounty has ended. Check /bounty for the current list."),
         /** Issue #1548: the contributor got combat-tagged after the request was made. */
-        COMBAT("You can't add coins to a bounty while in combat."),
+        COMBAT("You can't add {coins} to a bounty while in combat."),
+        ;
+
+        /** Issue #1620: this server's currency name. */
+        val message: String get() = com.liam.joshymc.currency.CurrencyDisplay.fill(raw)
     }
 
     sealed interface ContributeResult {

@@ -145,7 +145,7 @@ class LifestealQuestManager(private val plugin: Joshymc) {
 
     fun unavailableReason(player: Player?): String? = when {
         !hosted -> "Lifesteal quests only exist on the Lifesteal server."
-        !economyIsLifesteal -> "Lifesteal quests are unavailable on this server (its coin balances aren't Lifesteal's)."
+        !economyIsLifesteal -> "Lifesteal quests are unavailable on this server (its ${com.liam.joshymc.currency.CurrencyDisplay.main().singular} balances aren't Lifesteal's)."
         !tablesReady -> "Lifesteal quests are unavailable right now. Please tell staff."
         settings == null -> "Lifesteal quests are paused right now (server configuration). Please tell staff."
         settings?.enabled != true -> plain(settings?.messages?.disabled ?: QuestMessages().disabled)
@@ -885,7 +885,7 @@ class LifestealQuestManager(private val plugin: Joshymc) {
                 store.reroll(request)
             } catch (e: Exception) {
                 plugin.logger.log(Level.SEVERE, "[LifestealQuests] Reroll of #$assignmentId by ${player.name} failed and was rolled back (no Credits taken)", e)
-                return ActionResult.Refused("Couldn't reroll right now (no Credits were taken). Try again.")
+                return ActionResult.Refused("Couldn't reroll right now (no ${com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()} were taken). Try again.")
             }
             return when (result) {
                 is LifestealQuestStore.RerollResult.Refused -> {
@@ -900,7 +900,7 @@ class LifestealQuestManager(private val plugin: Joshymc) {
                         board.usage = runCatching { store.rerollUsage(uuid, board.cycle.id) }.getOrDefault(board.usage)
                     }
                     val cost = when (val p = result.price) {
-                        is RerollRules.Price.Credits -> " for ${plugin.creditsManager.format(p.amount)} Credits"
+                        is RerollRules.Price.Credits -> " for ${plugin.creditsManager.formatAmount(p.amount)}"
                         else -> " for free"
                     }
                     ActionResult.Done(s.messages.rerolled.replace("{old}", result.old.name).replace("{new}", result.replacement.name).replace("{cost}", cost))
@@ -915,7 +915,7 @@ class LifestealQuestManager(private val plugin: Joshymc) {
 
     fun rewardLabel(spec: PurchaseRewards.Spec): String = when (spec.kind) {
         PurchaseRewards.Kind.COINS -> plugin.economyManager.format(spec.param.toDoubleOrNull() ?: 0.0)
-        PurchaseRewards.Kind.CREDITS -> "${plugin.creditsManager.format(spec.param.toDoubleOrNull() ?: 0.0)} Credits"
+        PurchaseRewards.Kind.CREDITS -> plugin.creditsManager.formatAmount(spec.param.toDoubleOrNull() ?: 0.0)
         PurchaseRewards.Kind.CRATE_KEY -> {
             val key = runCatching { plugin.crateManager.getCrate(plugin.crateManager.resolveCrateId(spec.param))?.keyName }.getOrNull()
             "${spec.quantity}x ${key?.let { plain(it) } ?: "${spec.param} key"}"

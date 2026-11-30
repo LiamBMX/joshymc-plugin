@@ -86,7 +86,7 @@ class CreditsCommand(private val plugin: Joshymc) : CommandExecutor, TabComplete
             false
         }
         if (!deposited) {
-            Msg.error(sender, "Could not give Credits to ${target.name}. Nothing was changed.")
+            Msg.error(sender, "Could not give ${com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()} to ${target.name}. Nothing was changed.")
             return true
         }
 
@@ -157,7 +157,7 @@ class CreditsCommand(private val plugin: Joshymc) : CommandExecutor, TabComplete
         }
         val top = plugin.creditsManager.getTopBalances(10)
         reply(Component.text("CREDITS LEADERBOARD", NamedTextColor.AQUA, TextDecoration.BOLD))
-        reply(Component.text("Top 10 Players by Credits", NamedTextColor.GRAY))
+        reply(Component.text("Top 10 Players by ${com.liam.joshymc.currency.CurrencyDisplay.premiumPlural()}", NamedTextColor.GRAY))
         if (top.isEmpty()) {
             reply(Component.text("No one has any credits yet.", NamedTextColor.GRAY))
             return true
@@ -169,7 +169,7 @@ class CreditsCommand(private val plugin: Joshymc) : CommandExecutor, TabComplete
                 Component.text("#${i + 1} ", rankColor)
                     .append(Component.text(name, NamedTextColor.WHITE))
                     .append(Component.text(" - ", NamedTextColor.DARK_GRAY))
-                    .append(Component.text("${plugin.creditsManager.format(bal)} Credits", NamedTextColor.AQUA))
+                    .append(Component.text(plugin.creditsManager.formatAmount(bal), NamedTextColor.AQUA))
             )
         }
         return true

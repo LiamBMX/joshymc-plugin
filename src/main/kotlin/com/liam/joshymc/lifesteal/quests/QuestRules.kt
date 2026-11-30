@@ -131,7 +131,7 @@ object RerollRules {
         else -> Price.LimitReached
     }
 
-    enum class Refusal(val message: String) {
+    enum class Refusal(private val raw: String) {
         NOT_FOUND("That quest isn't on your board anymore."),
         STALE("That quest changed while the menu was open. The menu has been refreshed."),
         EXPIRED("That quest's cycle has ended."),
@@ -140,7 +140,11 @@ object RerollRules {
         LIMIT("You have no rerolls left for this cycle."),
         PRICE_CHANGED("The reroll price changed. The menu has been refreshed."),
         NO_REPLACEMENT("There is no other quest you can get right now."),
-        INSUFFICIENT_CREDITS("You don't have enough Credits for that reroll."),
+        INSUFFICIENT_CREDITS("You don't have enough {credits} for that reroll."),
+        ;
+
+        /** Issue #1620: this server's premium currency name. */
+        val message: String get() = com.liam.joshymc.currency.CurrencyDisplay.fill(raw)
     }
 }
 

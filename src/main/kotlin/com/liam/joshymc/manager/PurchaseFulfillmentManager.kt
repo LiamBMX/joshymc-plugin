@@ -306,7 +306,7 @@ class PurchaseFulfillmentManager(private val plugin: Joshymc) : Listener {
         }
         plugin.logger.info("[Purchases] #${row.id} COMPLETED: ${row.describe()} deposited to ${row.recipientName} ($uuid) ref=${row.externalRef ?: "none"}")
         Bukkit.getPlayer(uuid)?.let { player ->
-            val text = if (kind == Kind.COINS) plugin.economyManager.format(amount) else "${plugin.creditsManager.format(amount)} Credits"
+            val text = if (kind == Kind.COINS) plugin.economyManager.format(amount) else plugin.creditsManager.formatAmount(amount)
             notify(player, Component.text("Your ${what(row)} was delivered: ", NamedTextColor.GREEN)
                 .append(Component.text(text, if (kind == Kind.COINS) NamedTextColor.GOLD else NamedTextColor.AQUA))
                 .append(Component.text(".", NamedTextColor.GREEN)))
@@ -492,11 +492,11 @@ class PurchaseFulfillmentManager(private val plugin: Joshymc) : Listener {
     }
 
     private fun rewardLabel(kind: Kind, param: String): String = when (kind) {
-        Kind.COINS -> "$param Coins"
-        Kind.CREDITS -> "$param Credits"
+        Kind.COINS -> com.liam.joshymc.currency.CurrencyDisplay.amountOf(com.liam.joshymc.currency.CurrencyKind.MAIN, param)
+        Kind.CREDITS -> com.liam.joshymc.currency.CurrencyDisplay.amountOf(com.liam.joshymc.currency.CurrencyKind.PREMIUM, param)
         Kind.TOKENS -> "Token"
         Kind.CRATE_KEY -> plugin.crateManager.getCrate(plugin.crateManager.resolveCrateId(param))?.keyName ?: "$param key"
-        Kind.CREDIT_VOUCHER -> "$param Credit Voucher"
+        Kind.CREDIT_VOUCHER -> "$param ${com.liam.joshymc.currency.CurrencyDisplay.premium().singular} Voucher"
         Kind.RANK_VOUCHER -> "${DonorTiers.displayName(param)} Rank Voucher"
         Kind.MONEY_VOUCHER -> "$param voucher"
         Kind.CHAT_TAG_VOUCHER -> "$param Chat Tag Voucher"

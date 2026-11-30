@@ -306,7 +306,7 @@ class LifestealBountyMenu(private val plugin: Joshymc, private val manager: Life
         data.entries.forEachIndexed { index, entry ->
             val name = nameOf(entry.uuid, entry.uuid.toString().take(8))
             gui.setItem(index, GuiStyle.skull(Bukkit.getOfflinePlayer(entry.uuid), text("#${entry.position} $name", NamedTextColor.GOLD), listOf(
-                text("Coins earned: ", NamedTextColor.GRAY).append(text(BountyMoney.format(entry.earnedCents), NamedTextColor.GOLD)),
+                text("${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} earned: ", NamedTextColor.GRAY).append(text(BountyMoney.format(entry.earnedCents), NamedTextColor.GOLD)),
                 text("Bounties claimed: ", NamedTextColor.GRAY).append(text(entry.claims.toString(), NamedTextColor.WHITE)),
             )))
         }
@@ -316,7 +316,7 @@ class LifestealBountyMenu(private val plugin: Joshymc, private val manager: Life
                 text(lore), if (selected) text("Showing", NamedTextColor.GREEN) else text("Click to show", NamedTextColor.YELLOW),
             ))
         }
-        gui.setItem(L.BOARD_EARNED_SLOT, selector(BountyStore.Board.EARNED, Material.GOLD_INGOT, "Richest Bounty Hunters", "Ranked by coins earned from bounties.")) { p, _ ->
+        gui.setItem(L.BOARD_EARNED_SLOT, selector(BountyStore.Board.EARNED, Material.GOLD_INGOT, "Richest Bounty Hunters", "Ranked by ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} earned from bounties.")) { p, _ ->
             if (data.board != BountyStore.Board.EARNED) { GuiStyle.clickSound(p); openLeaderboard(p, BountyStore.Board.EARNED, 0) }
         }
         gui.setItem(L.BOARD_CLAIMS_SLOT, selector(BountyStore.Board.CLAIMS, Material.IRON_SWORD, "Most Successful Bounty Hunters", "Ranked by bounties claimed.")) { p, _ ->

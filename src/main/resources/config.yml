@@ -152,6 +152,29 @@ gamemode-lock:
   # Commands JoshyMC itself assigns can't be reassigned here.
   commands: {}
 
+# Currency display names (issue #1620, docs/currency-names.md). Display only: balances, tables,
+# reward ids (coins/credits) and amounts never change. A server whose only gamemode is lifesteal
+# (server-gamemode: lifesteal, no world mapped to survival) shows the lifesteal names; every other
+# server shows the survival names. Missing keys use these defaults. symbol (main only, at most 3
+# characters): when set, amounts read "$500.00"; when empty, "500 Dabloons".
+currency-display:
+  survival:
+    main:
+      singular: "Coin"
+      plural: "Coins"
+      symbol: "$"
+    premium:
+      singular: "Credit"
+      plural: "Credits"
+  lifesteal:
+    main:
+      singular: "Dabloon"
+      plural: "Dabloons"
+      symbol: ""
+    premium:
+      singular: "Soulstone"
+      plural: "Soulstones"
+
 # Mob Stacking — merges nearby mobs of the same type into a single entity
 mob-stacking:
   # Radius (in blocks) to search for nearby mobs to merge

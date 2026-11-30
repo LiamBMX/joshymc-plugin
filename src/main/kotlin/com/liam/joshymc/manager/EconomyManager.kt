@@ -25,6 +25,7 @@ class EconomyManager(private val plugin: Joshymc) {
     }
 
     private val formatter = DecimalFormat("#,##0.00")
+    private val wholeFormatter = DecimalFormat("#,##0")
     private val adminLedger by lazy { AdminBalanceLedger(plugin.databaseManager, "economy", scale = 2) }
 
     fun start() {
@@ -125,9 +126,21 @@ class EconomyManager(private val plugin: Joshymc) {
         return getBalance(uuid) >= amount
     }
 
+    /**
+     * A main-currency amount as players read it (issue #1620): "$1,234.56" on Survival,
+     * "1,234.56 Dabloons" / "500 Dabloons" / "1 Dabloon" on Lifesteal (no symbol: whole amounts
+     * drop the ".00"). Display only; the stored balance is never touched.
+     */
     fun format(amount: Double): String {
-        return "$${formatter.format(amount)}"
+        val main = com.liam.joshymc.currency.CurrencyDisplay.main()
+        if (main.symbol.isNotEmpty()) return main.amount(formatter.format(amount), amount)
+        val whole = amount.isFinite() && amount == kotlin.math.floor(amount)
+        return main.amount(if (whole) wholeFormatter.format(amount) else formatter.format(amount), amount)
     }
+
+    /** [formatShort] with this server's currency label: "$1.5K" / "1.5K Dabloons". */
+    fun formatShortMoney(amount: Double): String =
+        com.liam.joshymc.currency.CurrencyDisplay.mainAmount(formatShort(amount), amount)
 
     /**
      * Same as [format], but for per-share stock prices that can crash to fractions of a
@@ -147,7 +160,7 @@ class EconomyManager(private val plugin: Joshymc) {
             digits = digits.trimEnd('0')
             if (digits.endsWith('.')) digits += "0"
         }
-        return "$$digits"
+        return com.liam.joshymc.currency.CurrencyDisplay.mainAmount(digits, price)
     }
 
     /**

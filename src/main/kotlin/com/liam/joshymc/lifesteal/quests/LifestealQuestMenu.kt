@@ -185,7 +185,7 @@ class LifestealQuestMenu(private val plugin: Joshymc, private val manager: Lifes
 
     private fun priceText(price: RerollRules.Price): Component = when (price) {
         RerollRules.Price.Free -> text("Free", NamedTextColor.GREEN)
-        is RerollRules.Price.Credits -> text("${plugin.creditsManager.format(price.amount)} Credits", NamedTextColor.AQUA)
+        is RerollRules.Price.Credits -> text(plugin.creditsManager.formatAmount(price.amount), NamedTextColor.AQUA)
         RerollRules.Price.LimitReached -> text("No rerolls left", NamedTextColor.RED)
     }
 

@@ -55,8 +55,8 @@ data class RewardEntry(val placement: Placement, val kind: RewardKind, val param
     val spec: PurchaseRewards.Spec get() = PurchaseRewards.Spec(kind.kind, param, quantity)
 
     fun describe(crateName: (String) -> String = { it }): String = when (kind) {
-        RewardKind.COINS -> "$param Coins"
-        RewardKind.CREDITS -> "$param Credits"
+        RewardKind.COINS -> com.liam.joshymc.currency.CurrencyDisplay.amountOf(com.liam.joshymc.currency.CurrencyKind.MAIN, param)
+        RewardKind.CREDITS -> com.liam.joshymc.currency.CurrencyDisplay.amountOf(com.liam.joshymc.currency.CurrencyKind.PREMIUM, param)
         RewardKind.TOKENS -> "${quantity}x Token"
         RewardKind.CRATE_KEY -> "${quantity}x ${crateName(param)}"
     }

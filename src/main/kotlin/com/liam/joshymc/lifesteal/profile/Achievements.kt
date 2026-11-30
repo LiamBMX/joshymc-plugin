@@ -44,8 +44,8 @@ sealed interface AchievementReward {
 
     data class Store(val spec: PurchaseRewards.Spec) : AchievementReward {
         override fun describe(): String = when (spec.kind) {
-            PurchaseRewards.Kind.COINS -> "${spec.param} Coins"
-            PurchaseRewards.Kind.CREDITS -> "${spec.param} Credits"
+            PurchaseRewards.Kind.COINS -> com.liam.joshymc.currency.CurrencyDisplay.amountOf(com.liam.joshymc.currency.CurrencyKind.MAIN, spec.param)
+            PurchaseRewards.Kind.CREDITS -> com.liam.joshymc.currency.CurrencyDisplay.amountOf(com.liam.joshymc.currency.CurrencyKind.PREMIUM, spec.param)
             PurchaseRewards.Kind.TOKENS -> "${spec.quantity} Token(s)"
             PurchaseRewards.Kind.CRATE_KEY -> "${spec.quantity}x ${spec.param} Crate Key"
             PurchaseRewards.Kind.CHAT_TAG_VOUCHER -> "${spec.quantity}x ${spec.param} Chat Tag Voucher"

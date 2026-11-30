@@ -84,7 +84,7 @@ class LifestealBountyManager(private val plugin: Joshymc) {
     /** Why [player] can't use bounties right now, or null. */
     fun unavailableReason(player: Player? = null): String? = when {
         !hosted -> "Bounties only exist on the Lifesteal server."
-        !economyIsLifesteal -> "Bounties are unavailable on this server (its coin balances aren't Lifesteal's)."
+        !economyIsLifesteal -> "Bounties are unavailable on this server (its ${com.liam.joshymc.currency.CurrencyDisplay.main().singular} balances aren't Lifesteal's)."
         !tablesReady -> "Bounties are unavailable right now. Please tell staff."
         settings == null -> "Bounties are paused right now (server configuration). Please tell staff."
         settings?.enabled != true -> "Bounties are turned off right now."
@@ -235,7 +235,7 @@ class LifestealBountyManager(private val plugin: Joshymc) {
                 val online = Bukkit.getPlayer(contributorUuid)
                 when (result) {
                     null -> {
-                        online?.let { send(it, "&cThe contribution failed and no coins were taken. Please try again.") }
+                        online?.let { send(it, "&cThe contribution failed and no ${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} were taken. Please try again.") }
                         onDone(ContributeOutcome.Refused("failed"))
                     }
                     is BountyStore.ContributeResult.Refused -> {

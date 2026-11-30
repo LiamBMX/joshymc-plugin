@@ -1428,7 +1428,7 @@ class OrderManager(private val plugin: Joshymc) : Listener {
             lore.add(loreLine("Buyer: ").append(Component.text(order.buyerName, NamedTextColor.WHITE)))
             lore.add(loreLine("Price Each: ").append(Component.text(plugin.economyManager.format(order.pricePerItem), NamedTextColor.GOLD)))
             lore.add(loreLine("Remaining: ").append(Component.text("${order.remainingQty} / ${order.originalQty}", NamedTextColor.WHITE)))
-            lore.add(loreLine("Total Remaining: ").append(Component.text("$${plugin.economyManager.formatShort(order.remainingEscrow)}", NamedTextColor.GOLD)))
+            lore.add(loreLine("Total Remaining: ").append(Component.text(plugin.economyManager.formatShortMoney(order.remainingEscrow), NamedTextColor.GOLD)))
             lore.add(loreLine("Expires: ").append(Component.text(formatTimeLeft(order.expiresAt), NamedTextColor.YELLOW)))
             lore.add(Component.empty())
             if (order.buyerUuid == viewerUuid) {
@@ -1450,7 +1450,7 @@ class OrderManager(private val plugin: Joshymc) : Listener {
             lore.add(loreLine("Price Each: ").append(Component.text(plugin.economyManager.format(order.pricePerItem), NamedTextColor.GOLD)))
             lore.add(loreLine("Filled: ").append(Component.text("$filled / ${order.originalQty}", NamedTextColor.WHITE)))
             lore.add(loreLine("Remaining: ").append(Component.text(order.remainingQty, NamedTextColor.WHITE)))
-            lore.add(loreLine("Escrow Remaining: ").append(Component.text("$${plugin.economyManager.formatShort(order.remainingEscrow)}", NamedTextColor.GOLD)))
+            lore.add(loreLine("Escrow Remaining: ").append(Component.text(plugin.economyManager.formatShortMoney(order.remainingEscrow), NamedTextColor.GOLD)))
             lore.add(loreLine("Expires: ").append(Component.text(formatTimeLeft(order.expiresAt), NamedTextColor.YELLOW)))
             lore.add(Component.empty())
             lore.add(Component.text("  Purchased items are sent to your /overflow.", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false))

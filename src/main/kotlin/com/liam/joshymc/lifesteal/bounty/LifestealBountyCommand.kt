@@ -249,8 +249,8 @@ class LifestealBountyCommand(private val plugin: Joshymc) : CommandExecutor, Tab
                 val lines = mutableListOf(
                     "&6&lYour Bounty Stats",
                     "&7Bounties claimed: &f${s.claims}",
-                    "&7Coins earned from bounties: &6${BountyMoney.format(s.earnedCents)}",
-                    "&7Coins contributed to bounties: &6${BountyMoney.format(s.contributedCents)} &7(${s.contributions} contribution(s))",
+                    "&7${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} earned from bounties: &6${BountyMoney.format(s.earnedCents)}",
+                    "&7${com.liam.joshymc.currency.CurrencyDisplay.mainPlural()} contributed to bounties: &6${BountyMoney.format(s.contributedCents)} &7(${s.contributions} contribution(s))",
                     "&7Refunded from expired bounties: &6${BountyMoney.format(s.refundedCents)}",
                     "&7Active contributions: &f${data.active.size}" +
                         if (data.active.isNotEmpty()) " &7(${BountyMoney.format(data.active.sumOf { it.amountCents })} held)" else "",
