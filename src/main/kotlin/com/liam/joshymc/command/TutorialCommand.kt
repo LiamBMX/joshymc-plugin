@@ -104,7 +104,8 @@ class TutorialCommand(private val plugin: Joshymc) : CommandExecutor, org.bukkit
             "restart", "replay" -> tutorial.restart(sender)
             "continue" -> tutorial.continueCommand(sender)
             "guide" -> {
-                if (plugin.gamemodeLockManager.gamemodeOf(sender) != com.liam.joshymc.gamemode.ServerGamemode.SURVIVAL) {
+                if (plugin.gamemodeLockManager.gamemodeOf(sender) != com.liam.joshymc.gamemode.ServerGamemode.SURVIVAL &&
+                    !plugin.gamemodeLockManager.bypasses(sender)) {
                     Msg.error(sender, "The getting-started guide is only available in Survival.")
                 } else {
                     openTutorialGui(sender, 0)

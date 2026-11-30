@@ -165,7 +165,7 @@ fun main() {
     // ── Wiring ────────────────────────────────────────────
     val lockManager = source("gamemode/GamemodeLockManager.kt")
     val gate = lockManager.substringAfter("class GatedCommand")
-    check("canUse falls back to the shared rule", "return isSharedHere(sender, command)" in lockManager)
+    check("canUse falls back to the shared rule", "if (isSharedHere(sender, command)) return true" in lockManager.substringAfter("fun canUse("))
     check("only JoshyMC's own commands are shared", "command !is PluginCommand || command.plugin !== plugin" in lockManager)
     check("sharing reads this server's hosted gamemodes", "plugin.networkIdentityManager.hostedGamemodes" in lockManager)
     check("the gate refuses a locked command before anything else",

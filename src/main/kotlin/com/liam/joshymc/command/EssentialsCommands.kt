@@ -1325,6 +1325,9 @@ private fun formatRemaining(ms: Long): String {
  */
 private fun refusesOutsideSurvival(plugin: Joshymc, sender: CommandSender, target: Player): Boolean {
     val selfUse = sender is Player && sender == target
+    // Issue #1622: joshymc.gamemode.free lifts this gamemode guard for the holder's own use (the
+    // command's permission was already checked; /heal <other> keeps its .others node).
+    if (selfUse && plugin.gamemodeLockManager.bypasses(sender)) return false
     val decision = SurvivalSelfPerks.decide(plugin.gamemodeLockManager.gamemodeOf(target), selfUse)
     if (decision == SurvivalSelfPerks.Decision.ALLOWED) return false
     Msg.error(sender, SurvivalSelfPerks.SURVIVAL_ONLY_MESSAGE)

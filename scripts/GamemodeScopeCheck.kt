@@ -244,5 +244,32 @@ fun main() {
     check("default primary unchanged", config.path("network.primary") == true)
     check("bundled server gamemode parses", ServerGamemode.fromId(config.path("gamemode-lock.server-gamemode") as? String) == ServerGamemode.SURVIVAL)
 
+    // ── Issue #1622: joshymc.gamemode.free ─────────────────
+    val bypassNode = GamemodeIsolation.BYPASS_PERMISSION
+    check("bypass node name", bypassNode == "joshymc.gamemode.free")
+    for (scope in GamemodeScope.entries) for (current in ServerGamemode.entries) for (locks in listOf(NONE, SURVIVAL_LOCKED, LIFESTEAL_LOCKED, SURVIVAL_LOCKED + LIFESTEAL_LOCKED)) {
+        check("bypass allows ${scope.id} in ${current.id} (locked $locks)", GamemodeIsolation.commandAllowed(scope, current, locks, bypass = true))
+        check("no bypass = the isolation rule (${scope.id} in ${current.id}, locked $locks)",
+            GamemodeIsolation.commandAllowed(scope, current, locks, bypass = false) == GamemodeIsolation.allowed(scope, current, locks))
+    }
+    check("normal players stay restricted: Survival command on a dedicated Lifesteal server",
+        !GamemodeIsolation.commandAllowed(SURVIVAL, LIFESTEAL_SERVER, SURVIVAL_LOCKED, bypass = false))
+    check("normal players stay restricted: Lifesteal command in Survival while Lifesteal is locked",
+        !GamemodeIsolation.commandAllowed(GamemodeScope.LIFESTEAL, SURVIVAL_SERVER, LIFESTEAL_LOCKED, bypass = false))
+    val permissions = pluginYml.section("permissions")!!
+    check("bypass node registered default false (ops don't get it)", (permissions[bypassNode] as? Map<*, *>)?.get("default") == false)
+    check("bypass node grants no children", (permissions[bypassNode] as? Map<*, *>)?.get("children") == null)
+    check("the command gate applies the bypass", "GamemodeIsolation.commandAllowed(scope, gamemodeOf(sender), locked, bypasses(sender))" in lockManager)
+    check("the bypass never skips the shared combat/ranked guard",
+        lockManager.substringAfter("fun sharedGuardRefusal(").substringBefore("\n    }\n").contains("bypasses").not())
+    check("the bypass keeps the Lifesteal staff-rank floor", "LifestealSharedCommands.staffFloorRefusal(" in lockManager.substringAfter("fun adminShareRefusal("))
+    check("a missing service is reported, not crashed", "UninitializedPropertyAccessException" in lockManager && "serviceMissing(sender, command, e)" in lockManager)
+    for (router in listOf("command/TeamCommandRouter.kt", "command/QuestCommandRouter.kt", "command/BountyCommandRouter.kt")) {
+        check("$router honors the bypass", "!plugin.gamemodeLockManager.bypasses(sender)" in source(router))
+    }
+    for (guarded in listOf("command/FlyTimeCommand.kt", "command/MilestonesCommand.kt", "command/TutorialCommand.kt", "command/EssentialsCommands.kt")) {
+        check("$guarded executor gamemode guard honors the bypass", "gamemodeLockManager.bypasses(sender)" in source(guarded))
+    }
+
     println("OK: $checks gamemode scope checks passed.")
 }

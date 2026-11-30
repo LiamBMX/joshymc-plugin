@@ -1019,6 +1019,9 @@ permissions:
   joshymc.milestones.use:
     description: Use /milestones and earn milestone progress and rewards (Survival only)
     default: true
+  joshymc.gamemode.free:
+    description: Run JoshyMC commands in any gamemode (still needs each command's own permission)
+    default: false
   joshymc.jgm.lock:
     description: See and run /jgamemode lock <survival|lifesteal> confirm (restrict a gamemode's commands and features to that gamemode)
     default: false

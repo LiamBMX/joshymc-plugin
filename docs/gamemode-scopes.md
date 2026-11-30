@@ -128,6 +128,39 @@ On one server that hosts both gamemodes in different worlds, map the Lifesteal w
 (`/jgamemode lock survival confirm`, stored in that server's database); the rules then apply per
 world. Nothing is isolated automatically there.
 
+## Universal bypass: `joshymc.gamemode.free` (issue #1622)
+
+A player holding `joshymc.gamemode.free` (registered `default: false`, no children, so ops only
+get it when it's granted explicitly) can run any JoshyMC command whatever gamemode it is assigned
+to, on any server:
+
+- **Where it applies**: the one command gate (`GamemodeLockManager.canUse`, through the Bukkit-free
+  `GamemodeIsolation.commandAllowed`), so typed commands, aliases, `joshymc:` names, `/execute`,
+  `dispatchCommand`, NPC/portal commands and GUI buttons that run commands are all covered; tab
+  completion and the client command list show the commands; the `/team`, `/quests` and `/bounty`
+  routers' Survival scope check; the executor guards that only check the sender's gamemode
+  (`/flytime`, `/milestones`, `/tutorial guide`, self-use `/heal` and `/feed`); and the Lifesteal
+  form restriction of the issue #1599 staff shares (e.g. every `/voucher` form instead of only
+  `give … chattag_*`).
+- **What it never skips**: the command's own permission (Bukkit's check and the executor's), the
+  issue #1599 staff-rank floors (`/eco` Owner, warps/crate admin Admin+), the combat/ranked guard of
+  shared commands, staff protection, cooldowns, bans/mutes, and every check about a *target's*
+  gamemode (e.g. Fly Vouchers only go to players in Survival, Heart items never come from crates),
+  because those protect another server's data rather than command access.
+- **Services that don't exist here**: on a dedicated Lifesteal server the `DedicatedServerFeatures`
+  managers never start. A bypassed command that reaches one gets "a system it needs isn't running
+  on this server" (and a console line) instead of an internal error. Commands whose service checks
+  itself (e.g. `/milestones`) give their own "disabled right now" message.
+- **Lifesteal-only commands on a Survival server** (`/hearts`, `/ranked`, `/ac`, `/friend`,
+  `/channel`, `/profile`, `/stats`, `/achievements`, `/lstop`, `/lsranks`, `/bank`) are not
+  registered at all where Lifesteal isn't hosted: their tables and managers don't exist there and
+  the names are released for other plugins, so the bypass can't reach them. `/withdrawheart` is
+  registered but refuses where the heart system doesn't run.
+- It changes command access only: the server's gamemode, its economy and every other data store
+  stay as they are. Note that the Lifesteal-blacklisted commands (`/fly`, `/heal`, `/feed`, `/god`,
+  `/back`, `/repair`) also work in Lifesteal for holders, so grant the node to trusted staff only;
+  kills made while flying or in God Mode still earn nothing (competitive eligibility is unchanged).
+
 ## Limitations and future work
 
 - **Managers still start on Lifesteal.** Every manager (economy, claims, market drift, spawners,
