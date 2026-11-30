@@ -30,7 +30,7 @@ class FlyTimeCommand(private val plugin: Joshymc) : CommandExecutor, TabComplete
             Msg.noPermission(sender)
             return true
         }
-        if (plugin.gamemodeLockManager.gamemodeOf(sender) != ServerGamemode.SURVIVAL) {
+        if (plugin.gamemodeLockManager.gamemodeOf(sender) != ServerGamemode.SURVIVAL && !plugin.gamemodeLockManager.bypasses(sender)) {
             Msg.error(sender, "/flytime is only available in Survival.")
             return true
         }

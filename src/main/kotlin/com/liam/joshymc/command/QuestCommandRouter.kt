@@ -32,7 +32,7 @@ class QuestCommandRouter(
 
     /** Null when the Survival quest command may run for [sender]; otherwise why not. */
     private fun survivalRefusal(sender: CommandSender): String? = when {
-        !plugin.gamemodeLockManager.isAllowed(GamemodeScope.SURVIVAL, sender) -> "That command is only available on ${ServerGamemode.SURVIVAL.displayName}."
+        !plugin.gamemodeLockManager.isAllowed(GamemodeScope.SURVIVAL, sender) && !plugin.gamemodeLockManager.bypasses(sender) -> "That command is only available on ${ServerGamemode.SURVIVAL.displayName}."
         !sender.hasPermission(SURVIVAL_PERMISSION) -> Msg.NO_PERMISSION
         else -> null
     }

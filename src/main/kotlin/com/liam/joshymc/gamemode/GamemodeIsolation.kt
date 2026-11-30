@@ -42,4 +42,15 @@ object GamemodeIsolation {
         val owner = scope.gamemode ?: return true
         return owner !in locked || owner == current
     }
+
+    /**
+     * Issue #1622: the command-access rule. A sender holding [BYPASS_PERMISSION] may run a command
+     * of any [scope] in any gamemode; everyone else follows [allowed]. Only gamemode availability:
+     * the command's own permission and every other check still apply.
+     */
+    fun commandAllowed(scope: GamemodeScope, current: ServerGamemode, locked: Set<ServerGamemode>, bypass: Boolean): Boolean =
+        bypass || allowed(scope, current, locked)
+
+    /** Issue #1622: lets a player run JoshyMC commands whatever gamemode they're assigned to (default false). */
+    const val BYPASS_PERMISSION = "joshymc.gamemode.free"
 }

@@ -161,7 +161,27 @@ class GamemodeLockManager(private val plugin: Joshymc) {
     fun canUse(sender: CommandSender, command: Command): Boolean {
         val scope = scopeOf(command) ?: return true
         if (isAllowed(scope, sender)) return true
-        return isSharedHere(sender, command)
+        if (isSharedHere(sender, command)) return true
+        return GamemodeIsolation.commandAllowed(scope, gamemodeOf(sender), locked, bypasses(sender))
+    }
+
+    /**
+     * Issue #1622: whether [sender] holds `joshymc.gamemode.free`, the universal bypass of command
+     * gamemode restrictions (locks, Survival-/Lifesteal-only scopes, executor gamemode guards). It
+     * never grants a command's own permission and never skips combat, ranked, staff or cooldown
+     * checks. Registered `default: false`, so ops don't get it unless it's granted explicitly.
+     */
+    fun bypasses(sender: CommandSender): Boolean =
+        try { sender.hasPermission(GamemodeIsolation.BYPASS_PERMISSION) } catch (_: Exception) { false }
+
+    /** [isAllowed] for command entry points (routers, executor guards): also true for [bypasses] holders. */
+    fun commandAllowed(scope: GamemodeScope, sender: CommandSender): Boolean =
+        isAllowed(scope, sender) || bypasses(sender)
+
+    /** Whether [command] runs for [sender] only because of the issue #1622 bypass. */
+    fun runsByBypass(sender: CommandSender, command: Command): Boolean {
+        val scope = scopeOf(command) ?: return false
+        return !isAllowed(scope, sender) && !isSharedHere(sender, command) && bypasses(sender)
     }
 
     /**
@@ -197,7 +217,8 @@ class GamemodeLockManager(private val plugin: Joshymc) {
      */
     fun adminShareRefusal(sender: CommandSender, command: Command, label: String, args: List<String>): String? {
         if (!isAdminShareHere(sender, command)) return null
-        if (!LifestealSharedCommands.adminInvocation(command.name, args, (sender as? Player)?.name)) {
+        // Issue #1622: the bypass lifts the Lifesteal-only form restriction, never the staff-rank floor.
+        if (!bypasses(sender) && !LifestealSharedCommands.adminInvocation(command.name, args, (sender as? Player)?.name)) {
             return LifestealSharedCommands.adminFormMessage(command.name)
         }
         val floor = LifestealSharedCommands.minimumRank(command.name, args) ?: return null
@@ -208,7 +229,7 @@ class GamemodeLockManager(private val plugin: Joshymc) {
 
     /** Tab suggestions for an issue #1599 staff share: only the forms Lifesteal runs. */
     fun filterAdminShareTab(sender: CommandSender, command: Command, args: Array<out String>, suggestions: List<String>?): List<String>? {
-        if (suggestions == null || !isAdminShareHere(sender, command)) return suggestions
+        if (suggestions == null || !isAdminShareHere(sender, command) || bypasses(sender)) return suggestions
         val before = args.dropLast(1)
         val name = (sender as? Player)?.name
         return suggestions.filter { LifestealSharedCommands.adminInvocation(command.name, before + it, name, typing = true) }
@@ -265,6 +286,15 @@ class GamemodeLockManager(private val plugin: Joshymc) {
             return
         }
         Msg.error(sender, "That command is only available on ${owner.displayName}.")
+    }
+
+    /** Issue #1622: a bypassed command whose service doesn't run on this server. */
+    fun serviceMissing(sender: CommandSender, command: Command, cause: Exception) {
+        plugin.logger.info(
+            "[GamemodeLock] ${sender.name} ran /${command.name} through ${GamemodeIsolation.BYPASS_PERMISSION}, " +
+                "but a service it needs isn't running on this ${serverGamemode.displayName} server (${cause.message})."
+        )
+        Msg.error(sender, "/${command.name} can't run here: a system it needs isn't running on this ${serverGamemode.displayName} server.")
     }
 
     /** Labels (names, aliases, namespaced forms) [player] may not use right now. */
@@ -350,13 +380,27 @@ class GamemodeLockManager(private val plugin: Joshymc) {
                 Msg.error(sender, it)
                 return true
             }
-            return executor.onCommand(sender, command, label, args)
+            if (!manager.runsByBypass(sender, command)) return executor.onCommand(sender, command, label, args)
+            // Issue #1622: a command run only through the bypass may need a service this server never
+            // started (e.g. a Survival-only manager on a dedicated Lifesteal server): say so, don't crash.
+            return try {
+                executor.onCommand(sender, command, label, args)
+            } catch (e: UninitializedPropertyAccessException) {
+                manager.serviceMissing(sender, command, e)
+                true
+            }
         }
 
         override fun onTabComplete(sender: CommandSender, command: Command, label: String, args: Array<out String>): List<String>? {
             if (!manager.canUse(sender, command)) return emptyList()
             val delegate = completer ?: executor as? TabCompleter ?: return null
-            return manager.filterAdminShareTab(sender, command, args, delegate.onTabComplete(sender, command, label, args))
+            val suggestions = try {
+                delegate.onTabComplete(sender, command, label, args)
+            } catch (e: UninitializedPropertyAccessException) {
+                if (!manager.runsByBypass(sender, command)) throw e
+                return emptyList()
+            }
+            return manager.filterAdminShareTab(sender, command, args, suggestions)
         }
 
         companion object {
