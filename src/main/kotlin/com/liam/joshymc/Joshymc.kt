@@ -1863,6 +1863,25 @@ class Joshymc : JavaPlugin() {
             changed++
         }
 
+        // Issue #1618: the live servers served the pack on port 8040, which the host doesn't
+        // expose (FAILED_DOWNLOAD for everyone). Move exactly that old value to 8163, once; the
+        // marker isn't in the bundled config, so a port an admin sets later is never touched.
+        run {
+            val rp = com.liam.joshymc.resourcepack.ResourcePackPort
+            val checked = config.getBoolean(rp.MIGRATION_MARKER_KEY, false)
+            if (!checked) {
+                rp.migratedPort(config.get(rp.PORT_KEY, null), checked)?.let { newPort ->
+                    config.set(rp.PORT_KEY, newPort)
+                    logger.warning(
+                        "[ConfigMigrator] ${rp.PORT_KEY} was ${rp.UNREACHABLE_LEGACY_PORT} (not reachable from outside); " +
+                            "changed it to $newPort. Make sure TCP port $newPort is allocated/open for this server."
+                    )
+                }
+                config.set(rp.MIGRATION_MARKER_KEY, true)
+                changed++
+            }
+        }
+
         if (changed > 0) {
             ConfigUtil.backup(configFile, logger, "ConfigMigrator")
             saveConfig()

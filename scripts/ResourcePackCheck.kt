@@ -8,6 +8,7 @@
 
 import com.liam.joshymc.resourcepack.ResourcePackContents
 import com.liam.joshymc.resourcepack.ResourcePackDiagnostics
+import com.liam.joshymc.resourcepack.ResourcePackPort
 import com.liam.joshymc.resourcepack.ResourcePackUrls
 import com.liam.joshymc.resourcepack.ResourcePackUrls.Source
 import java.io.ByteArrayOutputStream
@@ -79,6 +80,24 @@ fun main() {
 
     check("one fixed pack id on every server",
         ResourcePackUrls.PACK_ID == UUID.nameUUIDFromBytes("joshymc:resourcepack".toByteArray()))
+
+    // --- Port and bind address (issue #1618) -----------------------------------------------
+    check("default port is 8163", ResourcePackPort.DEFAULT_PORT == 8163)
+    check("old 8040 moves to 8163", ResourcePackPort.migratedPort(8040, false) == 8163)
+    check("old \"8040\" string moves to 8163", ResourcePackPort.migratedPort(" 8040 ", false) == 8163)
+    check("8040 is left alone after the move ran", ResourcePackPort.migratedPort(8040, true) == null)
+    check("other ports are kept", ResourcePackPort.migratedPort(8164, false) == null && ResourcePackPort.migratedPort(8163, false) == null)
+    check("missing port is left to the backfill", ResourcePackPort.migratedPort(null, false) == null)
+    check("valid port", ResourcePackPort.portProblem(8163) == null)
+    check("invalid ports", ResourcePackPort.portProblem(0) != null && ResourcePackPort.portProblem(70000) != null)
+    check("blank bind = all interfaces", ResourcePackPort.bindHost("") == null && ResourcePackPort.bindHost(null) == null)
+    check("wildcard binds = all interfaces", listOf("*", "0.0.0.0", "::", "[::]").all { ResourcePackPort.bindHost(it) == null })
+    check("explicit bind kept", ResourcePackPort.bindHost(" 10.0.0.5 ") == "10.0.0.5")
+    check("all interfaces described", "0.0.0.0" in ResourcePackPort.describeBind(null))
+    check("loopback bind warned", ResourcePackPort.bindProblem("127.0.0.1") != null && ResourcePackPort.bindProblem("localhost") != null)
+    check("public bind not warned", ResourcePackPort.bindProblem("10.0.0.5") == null && ResourcePackPort.bindProblem(null) == null)
+    check("play.joshymc.net on 8163",
+        ResourcePackUrls.resolve("", "play.joshymc.net", "", 8163, null, "").url == "http://play.joshymc.net:8163/pack.zip")
 
     // --- Client response diagnostics --------------------------------------------------------
     val local = ResourcePackDiagnostics.explain("FAILED_DOWNLOAD", blank.url, Source.LOCALHOST, false, 8163)
