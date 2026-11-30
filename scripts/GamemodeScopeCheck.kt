@@ -271,5 +271,51 @@ fun main() {
         check("$guarded executor gamemode guard honors the bypass", "gamemodeLockManager.bypasses(sender)" in source(guarded))
     }
 
+    // ── Issue #1624: the bypass also covers staff custom item grants ─────
+    val lifestealHere = ServerGamemode.LIFESTEAL
+    val survivalHere = ServerGamemode.SURVIVAL
+    // Test A: a bypassing staff member on Lifesteal gives themselves a Survival-only item.
+    check("A: bypass self-grant of a Survival item on Lifesteal",
+        GamemodeIsolation.itemGrantAllowed(SURVIVAL, lifestealHere, SURVIVAL_LOCKED, senderBypass = true, recipientBypass = true))
+    // Test B: without the bypass the restriction stays.
+    check("B: no bypass = Survival item refused on Lifesteal",
+        !GamemodeIsolation.itemGrantAllowed(SURVIVAL, lifestealHere, SURVIVAL_LOCKED, senderBypass = false, recipientBypass = false))
+    // Test D: a bypassing staff member on Survival gives themselves a Lifesteal-only item.
+    check("D: bypass self-grant of a Lifesteal item on Survival",
+        GamemodeIsolation.itemGrantAllowed(GamemodeScope.LIFESTEAL, survivalHere, LIFESTEAL_LOCKED, senderBypass = true, recipientBypass = true))
+    check("D: no bypass = Lifesteal item refused on Survival",
+        !GamemodeIsolation.itemGrantAllowed(GamemodeScope.LIFESTEAL, survivalHere, LIFESTEAL_LOCKED, senderBypass = false, recipientBypass = false))
+    // Isolation: an ordinary recipient never gets another gamemode's item, whoever sends it; console has no bypass.
+    check("bypassing staff can't hand a Survival item to an ordinary Lifesteal player",
+        !GamemodeIsolation.itemGrantAllowed(SURVIVAL, lifestealHere, SURVIVAL_LOCKED, senderBypass = true, recipientBypass = false))
+    check("console (no bypass) to a bypassing player follows the isolation rule",
+        !GamemodeIsolation.itemGrantAllowed(SURVIVAL, lifestealHere, SURVIVAL_LOCKED, senderBypass = false, recipientBypass = true))
+    check("bypassing staff to a bypassing player is allowed",
+        GamemodeIsolation.itemGrantAllowed(SURVIVAL, lifestealHere, SURVIVAL_LOCKED, senderBypass = true, recipientBypass = true))
+    for (current in ServerGamemode.entries) for (locks in listOf(NONE, SURVIVAL_LOCKED, LIFESTEAL_LOCKED, SURVIVAL_LOCKED + LIFESTEAL_LOCKED)) {
+        check("unscoped items always grant (${current.id}, $locks)",
+            GamemodeIsolation.itemGrantAllowed(null, current, locks, senderBypass = false, recipientBypass = false))
+        for (scope in GamemodeScope.entries) check("no bypass = the isolation rule for items (${scope.id} in ${current.id}, $locks)",
+            GamemodeIsolation.itemGrantAllowed(scope, current, locks, false, false) == GamemodeIsolation.allowed(scope, current, locks))
+    }
+    // Wiring of /joshymc give (JoshyCommand.handleGive), the only staff custom item grant path.
+    val joshy = source("command/JoshyCommand.kt")
+    val give = joshy.substringAfter("private fun handleGive(").substringBefore("\n    private fun ")
+    check("give uses the shared item grant rule", "gamemodeLockManager.itemGrantAllowed(scope, sender, target)" in give)
+    check("give no longer uses the bypass-less scope check", "isAllowed(scope, target.world)" !in give)
+    // Test C: the grant permission is checked first, so the bypass never stands in for it.
+    check("C: joshymc.give is checked before anything else",
+        give.indexOf("hasPermission(\"joshymc.give\")").let { it >= 0 && it < give.indexOf("itemGrantAllowed") && it < give.indexOf("getItem(itemId)") })
+    // Test G: an unknown id is refused before any item is built or given; no audit, no success message.
+    val unknown = give.substringAfter("if (customItem == null) {").substringBefore("\n        }")
+    check("G: unknown item id is a clear failure", "Unknown item" in unknown && "return" in unknown && "giveItemSafely" !in unknown)
+    check("G: refusals return before giving",
+        give.indexOf("itemGrantAllowed") < give.indexOf("plugin.giveItemSafely(target, stack)") &&
+            give.indexOf("customItem == null") < give.indexOf("plugin.giveItemSafely(target, stack)"))
+    // Test E/F: the item is the registered definition's own stack (same id, model, name, lore), not a substitute.
+    check("E: give builds the registered item", "customItem.createItemStack(amount)" in give)
+    check("the item grant rule reads the bypass from both sender and recipient",
+        "senderBypass = bypasses(sender)" in lockManager && "recipientBypass = bypasses(recipient)" in lockManager)
+
     println("OK: $checks gamemode scope checks passed.")
 }

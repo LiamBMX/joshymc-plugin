@@ -178,6 +178,20 @@ class GamemodeLockManager(private val plugin: Joshymc) {
     fun commandAllowed(scope: GamemodeScope, sender: CommandSender): Boolean =
         isAllowed(scope, sender) || bypasses(sender)
 
+    /**
+     * Issue #1624: may [sender] hand a custom item of [scope] to [recipient] where they stand?
+     * See [GamemodeIsolation.itemGrantAllowed]. Use this in every staff item-grant path instead of
+     * a bare [isAllowed] on the item's scope.
+     */
+    fun itemGrantAllowed(scope: GamemodeScope?, sender: CommandSender, recipient: Player): Boolean {
+        if (scope == null) return true
+        return GamemodeIsolation.itemGrantAllowed(
+            scope, gamemodeOf(recipient.world), locked,
+            senderBypass = bypasses(sender),
+            recipientBypass = bypasses(recipient),
+        )
+    }
+
     /** Whether [command] runs for [sender] only because of the issue #1622 bypass. */
     fun runsByBypass(sender: CommandSender, command: Command): Boolean {
         val scope = scopeOf(command) ?: return false

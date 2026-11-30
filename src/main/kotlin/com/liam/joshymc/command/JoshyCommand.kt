@@ -102,10 +102,14 @@ class JoshyCommand(private val plugin: Joshymc) : CommandExecutor, TabCompleter 
         }
 
         // Gamemode-scoped items (e.g. the Survival-only Viking set) never go out where
-        // their gamemode is locked away (issue #1294).
+        // their gamemode is locked away (issue #1294), unless the sender and the recipient both
+        // hold joshymc.gamemode.free (issue #1624; a self-give is both).
         val scope = customItem.gamemodeScope
-        if (scope != null && !plugin.gamemodeLockManager.isAllowed(scope, target.world)) {
-            Msg.error(sender, "${customItem.id} is only available on ${scope.gamemode?.displayName ?: scope.id}.")
+        if (!plugin.gamemodeLockManager.itemGrantAllowed(scope, sender, target)) {
+            val where = scope?.gamemode?.displayName ?: scope?.id
+            val hint = if (plugin.gamemodeLockManager.bypasses(sender) && target !== sender)
+                " ${target.name} doesn't have ${com.liam.joshymc.gamemode.GamemodeIsolation.BYPASS_PERMISSION}." else ""
+            Msg.error(sender, "${customItem.id} is only available on $where.$hint")
             return
         }
 
