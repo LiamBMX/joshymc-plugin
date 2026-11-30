@@ -3,6 +3,7 @@ package com.liam.joshymc.manager
 import com.liam.joshymc.Joshymc
 import com.liam.joshymc.resourcepack.ResourcePackContents
 import com.liam.joshymc.resourcepack.ResourcePackDiagnostics
+import com.liam.joshymc.resourcepack.ResourcePackPort
 import com.liam.joshymc.resourcepack.ResourcePackUrls
 import com.sun.net.httpserver.HttpServer
 import net.kyori.adventure.resource.ResourcePackInfo
@@ -94,15 +95,35 @@ class ResourcePackManager(private val plugin: Joshymc) : Listener {
             return
         }
 
-        startHttpServer(plugin.config.getInt("resource-pack.port", DEFAULT_PORT))
-        val port = boundPort ?: return
+        val configuredPort = plugin.config.getInt(ResourcePackPort.PORT_KEY, ResourcePackPort.DEFAULT_PORT)
+        val bindHost = ResourcePackPort.bindHost(plugin.config.getString(ResourcePackPort.BIND_KEY, ""))
+        ResourcePackPort.bindProblem(bindHost)?.let { plugin.logger.warning("[ResourcePack] $it") }
+        val portProblem = ResourcePackPort.portProblem(configuredPort)
+        if (portProblem != null) {
+            plugin.logger.severe("[ResourcePack] ${ResourcePackPort.PORT_KEY} $portProblem. Players will NOT get custom textures until it is fixed.")
+        } else {
+            startHttpServer(configuredPort, bindHost)
+        }
+        val port = boundPort
+        // Issue #1618: one summary of everything needed to debug a failed download.
+        plugin.logger.info("[ResourcePack] Configured port: $configuredPort (${ResourcePackPort.PORT_KEY})")
+        plugin.logger.info("[ResourcePack] Bind address: ${ResourcePackPort.describeBind(bindHost)}")
+        if (port == null) {
+            plugin.logger.severe("[ResourcePack] HTTP listener: NOT started. Players will not receive the pack.")
+            return
+        }
+        plugin.logger.info("[ResourcePack] HTTP listener: started on port $port (sha1 $packHash)")
         val preview = ResourcePackUrls.resolve(null, plugin.config.getString("resource-pack.host", ""), plugin.server.ip, port, null, packHash)
         val urlLine = if (preview.localOnly) {
-            "per player, using the address each player connected with (resource-pack.host is blank)"
+            "per player, using the address each player connected with (resource-pack.host is blank), e.g. http://<address>:$port${ResourcePackUrls.PATH}"
         } else {
             "${preview.url} (from ${preview.source.description})"
         }
-        plugin.logger.info("[ResourcePack] Serving the pack on port $port (sha1 $packHash). Download URL: $urlLine")
+        plugin.logger.info("[ResourcePack] Public download URL: $urlLine")
+        plugin.logger.info(
+            "[ResourcePack] The pack server can't check from inside whether TCP port $port is reachable from the internet; " +
+                "if players get FAILED_DOWNLOAD, allocate/open that port for this server in the host panel (e.g. a PebbleHost port allocation)."
+        )
     }
 
     fun shutdown() {
@@ -114,11 +135,13 @@ class ResourcePackManager(private val plugin: Joshymc) : Listener {
         sent.clear()
     }
 
-    private fun startHttpServer(configuredPort: Int) {
+    private fun startHttpServer(configuredPort: Int, bindHost: String?) {
         var lastError: Exception? = null
-        for (port in configuredPort until configuredPort + PORT_ATTEMPTS) {
+        for (port in configuredPort until minOf(configuredPort + PORT_ATTEMPTS, 65536)) {
             val server = try {
-                HttpServer.create(InetSocketAddress(port), 0)
+                val address = if (bindHost == null) InetSocketAddress(port) else InetSocketAddress(bindHost, port)
+                if (address.isUnresolved) throw IllegalArgumentException("${ResourcePackPort.BIND_KEY} '$bindHost' could not be resolved")
+                HttpServer.create(address, 0)
             } catch (e: BindException) {
                 lastError = e
                 continue
@@ -177,7 +200,7 @@ class ResourcePackManager(private val plugin: Joshymc) : Listener {
         plugin.logger.severe(
             "[ResourcePack] Could not start the pack server on ports $configuredPort-${configuredPort + PORT_ATTEMPTS - 1} " +
                 "(${lastError?.message}). Players will NOT get custom textures. Set a free resource-pack.port, " +
-                "or host the pack elsewhere and set resource-pack.url."
+                "or host the pack elsewhere and set resource-pack.url. (Bind address: ${ResourcePackPort.describeBind(bindHost)})"
         )
     }
 
@@ -270,7 +293,7 @@ class ResourcePackManager(private val plugin: Joshymc) : Listener {
             configUrl,
             plugin.config.getString("resource-pack.host", ""),
             plugin.server.ip,
-            boundPort ?: plugin.config.getInt("resource-pack.port", DEFAULT_PORT),
+            boundPort ?: plugin.config.getInt(ResourcePackPort.PORT_KEY, ResourcePackPort.DEFAULT_PORT),
             player.virtualHost?.hostString,
             packHash,
         )
@@ -293,7 +316,6 @@ class ResourcePackManager(private val plugin: Joshymc) : Listener {
         MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private companion object {
-        const val DEFAULT_PORT = 8163
         const val PORT_ATTEMPTS = 10
         const val HTTP_THREADS = 4
         const val MAX_TRACKED_IPS = 2048

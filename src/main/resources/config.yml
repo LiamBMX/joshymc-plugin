@@ -8,10 +8,15 @@
 #       connected with (works when the proxy and this server share a machine/IP).
 # url:  optional full URL when the pack is hosted elsewhere (reverse proxy/CDN). When set, the
 #       built-in server is not started; upload plugins/Joshymc/resourcepack.zip after updates.
+# bind-address: network interface the built-in server listens on. Blank = all interfaces
+#       (0.0.0.0), which is what a host like PebbleHost needs. Never set it to localhost/127.0.0.1.
+# Live servers: edit these here and restart (or /joshymc reload). A port of 8040 from before
+# issue #1618 is moved to 8163 once automatically; other values are kept.
 resource-pack:
   port: 8163
   host: ""
   url: ""
+  bind-address: ""
 
 # Optional override for the prefix on link messages. Leave empty to use the
 # standard gold-gradient "SERVER »" prefix every other plugin message uses.

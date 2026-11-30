@@ -1,6 +1,6 @@
 # JoshyMC resource pack: generation and delivery
 
-Issue #1613. Applies to both Survival and Lifesteal servers.
+Issues #1613 and #1618. Applies to both Survival and Lifesteal servers.
 
 ## How the pack is generated
 
@@ -22,6 +22,22 @@ Issue #1613. Applies to both Survival and Lifesteal servers.
 - A built-in HTTP server serves `GET /pack.zip` on `resource-pack.port` (default 8163). If that
   port is taken (for example Survival and Lifesteal on one machine) the next free port up to +9 is
   used and a warning names it. Give each server its own port (8163 / 8164) and open it.
+- The server listens on `resource-pack.bind-address` (blank = all interfaces, `0.0.0.0`; never
+  localhost). Startup logs the configured port, bind address, whether the listener started and
+  the public download URL, e.g.
+
+  ```
+  [ResourcePack] Configured port: 8163 (resource-pack.port)
+  [ResourcePack] Bind address: 0.0.0.0 (all interfaces)
+  [ResourcePack] HTTP listener: started on port 8163 (sha1 ...)
+  [ResourcePack] Public download URL: http://play.joshymc.net:8163/pack.zip?v=<sha1> (from resource-pack.host)
+  ```
+
+  The `?v=<sha1>` suffix only stops caches from serving an old pack; the file is `/pack.zip`.
+- Issue #1618: the live servers used port 8040, which the host doesn't expose. On the first start
+  of this version a `resource-pack.port: 8040` is changed to 8163 once (logged by
+  `[ConfigMigrator]`, marker `resource-pack.port-checked-1618`); any other port is kept, and a port
+  set afterwards is never changed again.
 - On join every player is sent the pack as **required**, with one fixed pack id for all JoshyMC
   servers, so moving between Survival and Lifesteal replaces the pack instead of stacking two,
   and a client only re-downloads when the SHA-1 changed.
@@ -35,6 +51,22 @@ Issue #1613. Applies to both Survival and Lifesteal servers.
   Before this fix a blank `host` meant `http://localhost:8163/pack.zip`: every client tried to
   download the pack from its own computer, so no custom texture ever loaded.
 - Nothing is needed in server.properties (`resource-pack=` stays empty).
+
+## Changing a live server's settings
+
+Edit `plugins/Joshymc/config.yml > resource-pack` on that server and restart it (or `/joshymc
+reload`). Each server (Survival, Lifesteal) has its own config.yml and its own listener:
+
+- **Different machines/containers** (PebbleHost: one server each): both can use 8163, as long as
+  each server has port 8163 allocated to it in the host panel.
+- **Same machine**: give each its own port (e.g. Survival 8163, Lifesteal 8164) and open both; if
+  they collide anyway the second one moves to the next free port and logs it.
+- Set `host: play.joshymc.net` (or leave it blank to use the address each player connected
+  with) so the URL is `http://play.joshymc.net:8163/pack.zip`.
+
+The plugin never edits server.properties and can't open firewall ports. If players still get
+`FAILED_DOWNLOAD` with "the request never reached the pack server", TCP 8163 isn't reachable from
+outside: add a port allocation (PebbleHost) or a firewall rule for it.
 
 ## Client responses
 
