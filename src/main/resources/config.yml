@@ -1450,34 +1450,51 @@ welcome:
 
 # Voting — reward players for voting
 #
-# Two ways a vote site can deliver votes to this server:
+# Two ways a vote site can deliver votes to this server. BOTH ARE OFF BY DEFAULT and no port is
+# opened until you enable one (issue #1628). A vote grants rewards, so each listener only starts
+# with a secret only you and the vote site know; blank, placeholder or weak secrets are refused
+# (the listener then stays closed and the console says why). Generate secrets with e.g.
+# `openssl rand -hex 32` (at least 16 characters, no spaces) and never share them.
 #
-# 1. HTTP callback (simple, some sites support it)
-#    URL: http://<your-ip>:<port>/vote?username=<name>&key=<secret-key>&service=<site>
-#    Controlled by `port` + `secret-key` below.
+# Vote sites connect to your server from the internet, so the port you enable must be reachable
+# from outside (open/forward it in your host's firewall or panel). Leave a listener disabled if
+# you don't use it. `bind-address` blank = all interfaces; set it to one IP to listen only there.
 #
-# 2. Votifier protocol (standard, what most sites use) — see `votifier` below.
+# 1. Votifier protocol (recommended, what most sites use) — see `votifier` below.
 #    This is 1:1 with NuVotifier — v1 (RSA) and v2 (token) both supported.
-#    Keys and tokens are stored under plugins/Joshymc/votifier/.
+#    Keys are stored under plugins/Joshymc/votifier/ (generated per server, keep private.key private).
+#
+# 2. HTTP callback (simple, some sites support it)
+#    URL: http://<your-ip>:<port>/vote?username=<name>&service=<site>
+#    Send the key as the `X-Vote-Key` header if the site allows it (keeps it out of URLs/logs),
+#    otherwise as `&key=<secret-key>` in the URL. Controlled by `http-listener`, `port` and
+#    `secret-key` below.
 voting:
   enabled: true
   # JoshyMC's vote rewards GUI is exposed under `/jvote` (alias `/joshyvote`)
   # only — the unprefixed `/vote` alias is left to other voting plugins
   # (NuVotifier, VotingPlugin, etc.) so they can never be hijacked.
+  http-listener:
+    # Off by default. Turn on only after setting a strong `secret-key` below.
+    enabled: false
+    bind-address: ""
   port: 8192
-  secret-key: "change-me-to-a-random-string"
+  # Required for the HTTP callback. Blank = the callback refuses to start.
+  secret-key: ""
   # Votifier-compatible TCP listener. Most vote sites speak this protocol.
   votifier:
     enabled: false
     # Traditional Votifier port is 8192, but the HTTP callback above already uses
     # that — so Votifier defaults to 8193. Point your vote sites at THIS port.
     port: 8193
-    # v2 tokens. Create one per vote site (or use "default" for all).
+    bind-address: ""
+    # v2 tokens. Create one per vote site (or use "default" for all), each a random
+    # value of at least 16 characters; blank or placeholder tokens are ignored.
     # Copy the token value into the vote site's Votifier/NuVotifier settings.
     # The v1 RSA public key is auto-generated on first start at
     # plugins/Joshymc/votifier/public.key — paste its contents into any v1 site.
     tokens:
-      default: "change-me-to-a-long-random-string"
+      default: ""
   vote-links:
     - name: "MinecraftServers.org"
       url: "https://minecraftservers.org/vote/joshymc"

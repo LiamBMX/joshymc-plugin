@@ -113,6 +113,7 @@ class Joshymc : JavaPlugin() {
         )
 
         private const val MOB_WAVES_KEY = "hosted-events.mobs.waves"
+        private const val VOTE_HTTP_ENABLED_KEY = "voting.http-listener.enabled"
 
         /** How long onDisable waits for async tasks already running before closing the databases. */
         private const val ASYNC_TASK_WAIT_SECONDS = 3L
@@ -1815,6 +1816,24 @@ class Joshymc : JavaPlugin() {
             config.set(fill.key, fill.value)
             logger.warning("[ConfigMigrator] ${fill.key} was missing; set it to ${fill.value} (${fill.reason}). Change it in config.yml if that's wrong.")
             changed++
+        }
+
+        // Issue #1628: the HTTP vote callback is now off unless explicitly enabled. Configs from
+        // before the switch get it decided here (the backfill below would copy the bundled
+        // `false`): a secure existing key keeps its working callback, a blank/placeholder/weak
+        // key fails closed. Set values are never touched and the key itself is never logged.
+        val voteHttpFill = com.liam.joshymc.vote.VoteSecurity.httpListenerMigration(
+            config.contains(VOTE_HTTP_ENABLED_KEY, true),
+            if (config.contains("voting.secret-key", true)) config.getString("voting.secret-key") else null
+        )
+        if (voteHttpFill != null) {
+            config.set(VOTE_HTTP_ENABLED_KEY, voteHttpFill)
+            changed++
+            if (voteHttpFill) {
+                logger.info("[ConfigMigrator] Set $VOTE_HTTP_ENABLED_KEY: true (existing voting.secret-key is secure; the HTTP vote callback keeps working).")
+            } else if (config.getBoolean("voting.enabled", false)) {
+                logger.warning("[ConfigMigrator] Set $VOTE_HTTP_ENABLED_KEY: false: voting.secret-key is blank, a placeholder or too weak, so the HTTP vote callback stays closed. Set a random key of at least ${com.liam.joshymc.vote.VoteSecurity.MIN_SECRET_LENGTH} characters and enable it to use it.")
+            }
         }
 
         for (key in defaults.getKeys(true)) {
