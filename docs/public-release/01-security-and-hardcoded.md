@@ -49,12 +49,29 @@ the practical risk is only confusion; they still must not ship as defaults.
 | S7 | Low | Outbound HTTP: only Mojang's session server for head textures (`PlayerHeadManager.kt:151,168`, bounded, backoff) and `mc-heads.net` avatar URLs placed in Discord embeds (`DiscordManager.kt:699`, `DiscordChatListener.kt:102`, `LinkGuiListener.kt:61`; Discord fetches them, the server doesn't). No other downloads, no telemetry, no licence check. | | Document both; optionally make the avatar URL template configurable. |
 | S8 | Info | LuckPerms rank changes are console `lp user ... parent add/remove` commands and reflective LuckPerms API calls; never `parent set` (issue #1167). Safe, but a hard dependency for ranks (see part 2). | `RankManager.kt:487`, `link/LuckPermsGroups.kt`, `flight/LuckPermsFly*.kt` | Document LuckPerms as "required for ranks". |
 
-### 1.3 Git history exposure (if the repo is ever made public)
+### 1.3 Git history exposure: **the repository is already public**
 
-The issue says the repository stays private. If that ever changes: history contains the old
-built JARs, the JoshyMC Discord IDs above, staff/owner names in CLAUDE.md and issues, and years
-of internal design notes. No credentials. A public source release should be a fresh repository
-(squashed export), not this history.
+The issue says not to make the repository public. **It already is**:
+`gh repo view LiamBMX/joshymc-plugin` reports `visibility: PUBLIC` and **no license**
+(`licenseInfo: null`, so legally "all rights reserved": people can read the code but have no
+permission to reuse it). Every `v*` tag also runs `.github/workflows/release.yml`, which
+publishes a **public GitHub release with the JAR attached** (v1.0.48 and later already exist).
+
+So today the source, the full history, every issue/PR (with Discord screenshots, staff names
+and internal design discussion) and the built JARs are publicly readable. History contains the
+old built JARs, the JoshyMC Discord IDs above, staff/owner names in CLAUDE.md and issues, and
+years of internal design notes. **No credentials** were found (section 1), so nothing needs
+rotating because of this, but it is a decision the Owner has to make explicitly:
+
+- **Keep it public** (choose a license, or state "source-available, all rights reserved" in the
+  README), or
+- **Make it private** in the GitHub settings (this also stops anonymous access to existing
+  releases/issues; forks that already exist stay out of our control), and distribute the JAR
+  only through Discord as the issue intends. Note that the auto-merge / release automation
+  would then need to keep working on a private repo (Actions minutes).
+
+This audit did not change the visibility (no authorization). A future public **source**
+release should be a fresh repository (squashed export), not this history.
 
 ## 2. Hardcoded JoshyMC dependencies
 
