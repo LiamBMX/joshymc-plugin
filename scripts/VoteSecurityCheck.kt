@@ -229,6 +229,37 @@ fun main() {
         listener.stop()
     }
 
+    // Slow or stalled clients can't hold the workers: each exchange has a deadline, after which
+    // its connection is closed, and a real vote still gets through while they keep stalling.
+    val slow = VoteHttpListener("127.0.0.1", 0, strong, quietLogger(), requestDeadlineMillis = 500) { u, s -> votes.add(u to s) }
+    val slowPort = slow.start().port
+    val stalled = mutableListOf<Socket>()
+    try {
+        repeat(VoteHttpListener.MAX_WORKERS * 2) { i ->
+            val s = Socket("127.0.0.1", slowPort)
+            s.soTimeout = 5000
+            val partial = if (i % 2 == 0) "GET /vote?username=Slow$i HTTP/1.1\r\nHost: x\r\n"
+            else "POST /vote HTTP/1.1\r\nHost: x\r\n${VoteHttpListener.KEY_HEADER}: $strong\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 200\r\n\r\nusername=Slow$i"
+            s.getOutputStream().apply { write(partial.toByteArray()); flush() }
+            stalled.add(s)
+        }
+        Thread.sleep(300)
+        val start = System.currentTimeMillis()
+        val through = http(slowPort, "GET", "username=Quick&service=Q&key=$strong")
+        check("vote served while clients stall", through.status == 200 && votes.any { it.first == "Quick" })
+        check("vote served within the deadline window", System.currentTimeMillis() - start < 4000)
+        // Closed = EOF/reset; a client may also see an error status the server managed to send first.
+        check("stalled connections closed by the deadline", stalled.all { s ->
+            runCatching { s.getInputStream().readAllBytes() }.let { r -> r.isFailure || r.getOrNull()!!.isEmpty() || !String(r.getOrNull()!!).contains(" 200 ") }
+        })
+        check("stalled requests granted nothing", votes.none { it.first.startsWith("Slow") })
+        val after = http(slowPort, "GET", "username=Later&service=L&key=$strong")
+        check("workers usable after deadlines fired", after.status == 200 && votes.any { it.first == "Later" })
+    } finally {
+        stalled.forEach { runCatching { it.close() } }
+        slow.stop()
+    }
+
     // Brute force is cut off: after the limit even a correct key from that address waits.
     val limited = VoteHttpListener("127.0.0.1", 0, strong, quietLogger(), limiter = VoteFailureLimiter(maxFailures = 3)) { u, s -> votes.add(u to s) }
     val limitedPort = limited.start().port
@@ -311,6 +342,58 @@ fun main() {
         check("v1 with wrong key / garbage granted nothing", vVotes.size == 2)
     } finally {
         votifier.stop()
+    }
+
+    // Trickling clients (one byte at a time, under the per-read timeout) are cut off by the
+    // whole-connection deadline, and a real vote still gets through while they hold on.
+    val slowVotifier = VotifierServer(quietLogger(), "127.0.0.1", 0, keyPair, tokens, connectionDeadlineMillis = 500) { u, s -> vVotes.add(u to s) }
+    slowVotifier.start()
+    val slowVPort = slowVotifier.localPort
+    val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+    val closedEarly = java.util.concurrent.atomic.AtomicInteger(0)
+    val tricklers = (0 until VotifierServer.MAX_WORKERS * 2).map {
+        Thread {
+            runCatching {
+                Socket("127.0.0.1", slowVPort).use { sock ->
+                    val out = sock.getOutputStream()
+                    val started = System.currentTimeMillis()
+                    try {
+                        while (!stop.get() && System.currentTimeMillis() - started < 4000) { out.write(0x41); out.flush(); Thread.sleep(100) }
+                    } catch (_: java.io.IOException) {
+                        if (System.currentTimeMillis() - started < 3000) closedEarly.incrementAndGet()
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+    try {
+        Thread.sleep(300)
+        val before = vVotes.size
+        val reply = Socket("127.0.0.1", slowVPort).use { sock ->
+            sock.soTimeout = 4000
+            val input = sock.getInputStream()
+            val greeting = StringBuilder()
+            while (true) { val c = input.read(); if (c == -1 || c == '\n'.code) break; greeting.append(c.toChar()) }
+            val payload = JsonObject().apply {
+                addProperty("serviceName", "good"); addProperty("username", "Quick")
+                addProperty("address", "127.0.0.1"); addProperty("timestamp", System.currentTimeMillis())
+                addProperty("challenge", greeting.split(" ").last())
+            }.toString()
+            val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(goodToken.toByteArray(), "HmacSHA256")) }
+            val envelope = JsonObject().apply {
+                addProperty("signature", Base64.getEncoder().encodeToString(mac.doFinal(payload.toByteArray())))
+                addProperty("payload", payload)
+            }.toString().toByteArray()
+            val out = DataOutputStream(sock.getOutputStream())
+            out.writeShort(0x733A); out.writeShort(envelope.size); out.write(envelope); out.flush()
+            runCatching { String(input.readAllBytes()) }.getOrDefault("")
+        }
+        check("Votifier vote served while clients trickle", reply.contains("\"ok\"") && waitFor(2000) { vVotes.size == before + 1 })
+        tricklers.forEach { it.join(5000) }
+        check("trickling Votifier connections closed by the deadline", closedEarly.get() == tricklers.size)
+    } finally {
+        stop.set(true)
+        slowVotifier.stop()
         keyDir.deleteRecursively()
     }
 

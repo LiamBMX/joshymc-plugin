@@ -24,6 +24,7 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.logging.Logger
@@ -54,17 +55,25 @@ class VotifierServer(
     private val keyPair: KeyPair,
     private val tokens: Map<String, String>,
     private val replayWindowMillis: Long = 24 * 60 * 60_000L,
+    private val connectionDeadlineMillis: Long = CONNECTION_DEADLINE_MILLIS,
     private val onVote: (username: String, service: String) -> Unit
 ) {
     private val v1Replays = VoteReplayGuard(replayWindowMillis)
     private val secureRandom = SecureRandom()
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
+    // core == max: a ThreadPoolExecutor only grows past its core size once the queue is full,
+    // so a core of 1 would really mean one worker. Idle workers still time out.
     private val workers = ThreadPoolExecutor(
-        1, MAX_WORKERS, 30, TimeUnit.SECONDS, ArrayBlockingQueue(MAX_QUEUED),
+        MAX_WORKERS, MAX_WORKERS, 30, TimeUnit.SECONDS, ArrayBlockingQueue(MAX_QUEUED),
         { r -> Thread(r, "JoshyMC-Votifier-Worker").also { it.isDaemon = true } },
         ThreadPoolExecutor.AbortPolicy(),
-    )
+    ).also { it.allowCoreThreadTimeOut(true) }
+
+    /** Closes a connection that is still open after [connectionDeadlineMillis] (slow clients). */
+    private val deadlines = ScheduledThreadPoolExecutor(1) { r ->
+        Thread(r, "JoshyMC-Votifier-Deadline").also { it.isDaemon = true }
+    }.also { it.removeOnCancelPolicy = true }
 
     /** The bound port (useful when started on port 0). */
     val localPort: Int get() = serverSocket?.localPort ?: -1
@@ -95,6 +104,7 @@ class VotifierServer(
         serverSocket = null
         acceptThread = null
         workers.shutdown()
+        deadlines.shutdownNow()
         try {
             if (!workers.awaitTermination(2, TimeUnit.SECONDS)) workers.shutdownNow()
         } catch (_: InterruptedException) {
@@ -107,6 +117,13 @@ class VotifierServer(
     // ══════════════════════════════════════════════════════════
 
     private fun handleConnection(client: Socket) {
+        // The 5s read timeout is per read; this bounds the whole exchange, so a client that
+        // trickles bytes can't hold a worker. Closing the socket unblocks the read.
+        val deadline = try {
+            deadlines.schedule({ try { client.close() } catch (_: IOException) {} }, connectionDeadlineMillis, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            null
+        }
         client.use { sock ->
             try {
                 sock.soTimeout = 5000
@@ -131,6 +148,8 @@ class VotifierServer(
                 }
             } catch (e: Exception) {
                 logger.warning("[Votifier] Error handling ${sock.remoteSocketAddress}: ${e.message}")
+            } finally {
+                deadline?.cancel(false)
             }
         }
     }
@@ -304,6 +323,7 @@ class VotifierServer(
     companion object {
         const val MAX_WORKERS = 4
         const val MAX_QUEUED = 32
+        const val CONNECTION_DEADLINE_MILLIS = 10_000L
 
         /**
          * Loads an RSA keypair from `plugins/Joshymc/votifier/` or generates a

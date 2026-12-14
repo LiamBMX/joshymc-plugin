@@ -6,6 +6,8 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.Executor
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.logging.Logger
@@ -17,8 +19,10 @@ import java.util.logging.Logger
  * Only constructed after [VoteSecurity.httpListener] returned Start, so [secretKey] is always a
  * secure key. Every request is authenticated (constant time) **before** anything else is read
  * into the vote; failures are rate limited per address; request size is bounded; handlers run on
- * a small bounded pool (never the dispatcher thread); the same vote inside [replayWindowMillis]
- * is answered but not processed again. The key is never logged.
+ * a small bounded pool (never the dispatcher thread), and each one gets [requestDeadlineMillis]
+ * to finish (request line, headers and body included), after which its connection is closed, so
+ * slow or stalled clients can't hold the workers; the same vote inside [replayWindowMillis] is
+ * answered but not processed again. The key is never logged.
  *
  * The key may be sent as the `X-Vote-Key` header (preferred: it stays out of URLs and access
  * logs), as a `key` form field in a POST body, or as the `key` query parameter (what older vote
@@ -30,11 +34,13 @@ class VoteHttpListener(
     private val secretKey: String,
     private val logger: Logger,
     private val replayWindowMillis: Long = DEFAULT_REPLAY_WINDOW_MILLIS,
+    private val requestDeadlineMillis: Long = DEFAULT_REQUEST_DEADLINE_MILLIS,
     private val limiter: VoteFailureLimiter = VoteFailureLimiter(),
     private val onVote: (username: String, service: String) -> Unit,
 ) {
     private var server: HttpServer? = null
     private var executor: ThreadPoolExecutor? = null
+    private var watchdog: ScheduledThreadPoolExecutor? = null
     private val replayGuard = VoteReplayGuard(replayWindowMillis)
 
     /** Binds and starts; returns the bound address. Throws when the port can't be bound. */
@@ -42,15 +48,21 @@ class VoteHttpListener(
         val address = if (bindAddress.isNullOrBlank()) InetSocketAddress(port) else InetSocketAddress(bindAddress, port)
         val http = HttpServer.create(address, 16)
         http.createContext(PATH) { exchange -> handle(exchange) }
+        // core == max: a ThreadPoolExecutor only grows past its core size once the queue is full,
+        // so a core of 1 would really mean one worker. Idle workers still time out.
         val pool = ThreadPoolExecutor(
-            1, MAX_WORKERS, 30, TimeUnit.SECONDS, ArrayBlockingQueue(MAX_QUEUED),
+            MAX_WORKERS, MAX_WORKERS, 30, TimeUnit.SECONDS, ArrayBlockingQueue(MAX_QUEUED),
             { r -> Thread(r, "JoshyMC-Vote-HTTP").also { it.isDaemon = true } },
             ThreadPoolExecutor.AbortPolicy(),
         )
-        http.executor = pool
+        pool.allowCoreThreadTimeOut(true)
+        val timer = ScheduledThreadPoolExecutor(1) { r -> Thread(r, "JoshyMC-Vote-HTTP-Deadline").also { it.isDaemon = true } }
+        timer.removeOnCancelPolicy = true
+        http.executor = Executor { task -> pool.execute(withDeadline(task, timer)) }
         http.start()
         server = http
         executor = pool
+        watchdog = timer
         return http.address
     }
 
@@ -59,6 +71,28 @@ class VoteHttpListener(
         server = null
         executor?.shutdownNow()
         executor = null
+        watchdog?.shutdownNow()
+        watchdog = null
+    }
+
+    /**
+     * Runs one exchange (the JDK server reads the request line and headers inside it) with a
+     * deadline. Past it the worker is interrupted, which closes the connection's channel and
+     * unblocks the read. The lock makes sure an interrupt can't land after the task ended and
+     * leak into the next request on the same worker.
+     */
+    private fun withDeadline(task: Runnable, timer: ScheduledThreadPoolExecutor): Runnable = Runnable {
+        val worker = Thread.currentThread()
+        val lock = Any()
+        var running = true
+        val timeout = timer.schedule({ synchronized(lock) { if (running) worker.interrupt() } }, requestDeadlineMillis, TimeUnit.MILLISECONDS)
+        try {
+            task.run()
+        } finally {
+            synchronized(lock) { running = false }
+            timeout.cancel(false)
+            Thread.interrupted()
+        }
     }
 
     private fun handle(exchange: HttpExchange) {
@@ -139,6 +173,7 @@ class VoteHttpListener(
         const val MAX_WORKERS = 4
         const val MAX_QUEUED = 64
         const val DEFAULT_REPLAY_WINDOW_MILLIS = 10 * 60_000L
+        const val DEFAULT_REQUEST_DEADLINE_MILLIS = 10_000L
 
         fun parseForm(raw: String): Map<String, String> {
             if (raw.isBlank()) return emptyMap()
