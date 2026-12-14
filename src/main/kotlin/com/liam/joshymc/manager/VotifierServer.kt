@@ -2,12 +2,14 @@ package com.liam.joshymc.manager
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.liam.joshymc.Joshymc
+import com.liam.joshymc.vote.VoteReplayGuard
+import com.liam.joshymc.vote.VoteSecurity
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.io.PushbackInputStream
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.KeyFactory
@@ -18,9 +20,14 @@ import java.security.SecureRandom
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.logging.Logger
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -34,33 +41,60 @@ import javax.crypto.spec.SecretKeySpec
  * with Votifier/NuVotifier works here. Keys are stored as base64-encoded DER in
  * plugins/Joshymc/votifier/{public,private}.key — the same format NuVotifier uses,
  * so existing keys can be dropped in.
+ *
+ * Issue #1628 hardening: v2 tokens arrive already filtered by [VoteSecurity.filterTokens]
+ * (placeholders/weak tokens never authenticate), connections run on a small bounded pool
+ * (extra connections are closed, not queued forever), usernames are validated, and a v1 block
+ * (which has no challenge) is processed once per [replayWindowMillis] (v2 replays are already
+ * refused by the per-connection challenge). Bukkit-free, so the regression checks can run it.
  */
 class VotifierServer(
-    private val plugin: Joshymc,
+    private val logger: Logger,
+    private val bindAddress: String?,
     private val port: Int,
     private val keyPair: KeyPair,
     private val tokens: Map<String, String>,
+    private val replayWindowMillis: Long = 24 * 60 * 60_000L,
+    private val connectionDeadlineMillis: Long = CONNECTION_DEADLINE_MILLIS,
     private val onVote: (username: String, service: String) -> Unit
 ) {
+    private val v1Replays = VoteReplayGuard(replayWindowMillis)
     private val secureRandom = SecureRandom()
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
-    private val workers: ExecutorService = Executors.newCachedThreadPool { r ->
-        Thread(r, "JoshyMC-Votifier-Worker").also { it.isDaemon = true }
-    }
+    // core == max: a ThreadPoolExecutor only grows past its core size once the queue is full,
+    // so a core of 1 would really mean one worker. Idle workers still time out.
+    private val workers = ThreadPoolExecutor(
+        MAX_WORKERS, MAX_WORKERS, 30, TimeUnit.SECONDS, ArrayBlockingQueue(MAX_QUEUED),
+        { r -> Thread(r, "JoshyMC-Votifier-Worker").also { it.isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy(),
+    ).also { it.allowCoreThreadTimeOut(true) }
+
+    /** Closes a connection that is still open after [connectionDeadlineMillis] (slow clients). */
+    private val deadlines = ScheduledThreadPoolExecutor(1) { r ->
+        Thread(r, "JoshyMC-Votifier-Deadline").also { it.isDaemon = true }
+    }.also { it.removeOnCancelPolicy = true }
+
+    /** The bound port (useful when started on port 0). */
+    val localPort: Int get() = serverSocket?.localPort ?: -1
 
     fun start() {
-        val sock = ServerSocket(port)
+        val sock = if (bindAddress.isNullOrBlank()) ServerSocket(port, 16)
+            else ServerSocket(port, 16, InetAddress.getByName(bindAddress))
         serverSocket = sock
         acceptThread = Thread({
             while (!sock.isClosed) {
                 val client = try {
                     sock.accept()
                 } catch (e: IOException) {
-                    if (!sock.isClosed) plugin.logger.warning("[Votifier] Accept error: ${e.message}")
+                    if (!sock.isClosed) logger.warning("[Votifier] Accept error: ${e.message}")
                     break
                 }
-                workers.submit { handleConnection(client) }
+                try {
+                    workers.execute { handleConnection(client) }
+                } catch (_: RejectedExecutionException) {
+                    try { client.close() } catch (_: IOException) {}
+                }
             }
         }, "JoshyMC-Votifier-Accept").apply { isDaemon = true; start() }
     }
@@ -70,6 +104,7 @@ class VotifierServer(
         serverSocket = null
         acceptThread = null
         workers.shutdown()
+        deadlines.shutdownNow()
         try {
             if (!workers.awaitTermination(2, TimeUnit.SECONDS)) workers.shutdownNow()
         } catch (_: InterruptedException) {
@@ -82,6 +117,13 @@ class VotifierServer(
     // ══════════════════════════════════════════════════════════
 
     private fun handleConnection(client: Socket) {
+        // The 5s read timeout is per read; this bounds the whole exchange, so a client that
+        // trickles bytes can't hold a worker. Closing the socket unblocks the read.
+        val deadline = try {
+            deadlines.schedule({ try { client.close() } catch (_: IOException) {} }, connectionDeadlineMillis, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            null
+        }
         client.use { sock ->
             try {
                 sock.soTimeout = 5000
@@ -105,7 +147,9 @@ class VotifierServer(
                     handleV1(input)
                 }
             } catch (e: Exception) {
-                plugin.logger.warning("[Votifier] Error handling ${sock.remoteSocketAddress}: ${e.message}")
+                logger.warning("[Votifier] Error handling ${sock.remoteSocketAddress}: ${e.message}")
+            } finally {
+                deadline?.cancel(false)
             }
         }
     }
@@ -120,7 +164,7 @@ class VotifierServer(
         while (read < 256) {
             val n = input.read(block, read, 256 - read)
             if (n == -1) {
-                plugin.logger.warning("[Votifier] v1: short read ($read/256) — dropping")
+                logger.warning("[Votifier] v1: short read ($read/256) — dropping")
                 return
             }
             read += n
@@ -131,20 +175,28 @@ class VotifierServer(
         val decrypted = try {
             cipher.doFinal(block)
         } catch (e: Exception) {
-            plugin.logger.warning("[Votifier] v1: decryption failed — wrong public key on vote site?")
+            logger.warning("[Votifier] v1: decryption failed — wrong public key on vote site?")
             return
         }
 
         val payload = String(decrypted, Charsets.UTF_8)
         val lines = payload.split("\n")
         if (lines.size < 5 || lines[0] != "VOTE") {
-            plugin.logger.warning("[Votifier] v1: malformed payload")
+            logger.warning("[Votifier] v1: malformed payload")
             return
         }
-        val service = lines[1]
-        val username = lines[2]
-        // lines[3] = address, lines[4] = timestamp — not used
-        if (username.isBlank()) return
+        val service = VoteSecurity.cleanService(lines[1])
+        val username = lines[2].trim()
+        // lines[3] = address, lines[4] = timestamp — not used except as part of the replay fingerprint
+        if (!VoteSecurity.validUsername(username)) {
+            logger.warning("[Votifier] v1: invalid username — dropping")
+            return
+        }
+        // v1 has no challenge, so a captured block could be sent again: process each vote once.
+        if (!v1Replays.firstSeen(sha256Hex(decrypted))) {
+            logger.info("[Votifier] v1: duplicate vote block ignored")
+            return
+        }
         onVote(username, service)
         // v1 has no response
     }
@@ -205,8 +257,8 @@ class VotifierServer(
             sendV2Error(out, "challenge mismatch")
             return
         }
-        if (username.isBlank()) {
-            sendV2Error(out, "missing username")
+        if (!VoteSecurity.validUsername(username)) {
+            sendV2Error(out, "invalid username")
             return
         }
 
@@ -217,7 +269,7 @@ class VotifierServer(
             return
         }
 
-        onVote(username, serviceName)
+        onVote(username, VoteSecurity.cleanService(serviceName))
         sendV2Ok(out)
     }
 
@@ -265,14 +317,21 @@ class VotifierServer(
         return sb.toString()
     }
 
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     companion object {
+        const val MAX_WORKERS = 4
+        const val MAX_QUEUED = 32
+        const val CONNECTION_DEADLINE_MILLIS = 10_000L
+
         /**
          * Loads an RSA keypair from `plugins/Joshymc/votifier/` or generates a
          * new 2048-bit one if the files do not exist. Format matches NuVotifier:
          * base64-encoded DER, X.509 for public, PKCS#8 for private.
          */
-        fun loadOrGenerateKeyPair(plugin: Joshymc): KeyPair {
-            val dir = File(plugin.dataFolder, "votifier").apply { mkdirs() }
+        fun loadOrGenerateKeyPair(dir: File, logger: Logger): KeyPair {
+            dir.mkdirs()
             val pubFile = File(dir, "public.key")
             val privFile = File(dir, "private.key")
 
@@ -288,8 +347,20 @@ class VotifierServer(
             val kp = gen.generateKeyPair()
             pubFile.writeText(Base64.getEncoder().encodeToString(kp.public.encoded))
             privFile.writeText(Base64.getEncoder().encodeToString(kp.private.encoded))
-            plugin.logger.info("[Votifier] Generated new 2048-bit RSA keypair at ${dir.absolutePath}")
+            restrictToOwner(privFile, logger)
+            logger.info("[Votifier] Generated new 2048-bit RSA keypair at ${dir.absolutePath}")
             return kp
+        }
+
+        /** Best effort: the private key file readable by the server's own user only (POSIX hosts). */
+        private fun restrictToOwner(file: File, logger: Logger) {
+            try {
+                Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------"))
+            } catch (_: UnsupportedOperationException) {
+                // Windows: inherits the folder's ACL.
+            } catch (e: Exception) {
+                logger.warning("[Votifier] Could not restrict permissions on ${file.name}: ${e.javaClass.simpleName}")
+            }
         }
     }
 }

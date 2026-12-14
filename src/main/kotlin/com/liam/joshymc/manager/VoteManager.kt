@@ -1,7 +1,8 @@
 package com.liam.joshymc.manager
 
 import com.liam.joshymc.Joshymc
-import com.sun.net.httpserver.HttpServer
+import com.liam.joshymc.vote.VoteHttpListener
+import com.liam.joshymc.vote.VoteSecurity
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.format.NamedTextColor
@@ -10,19 +11,18 @@ import org.bukkit.Bukkit
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
-import java.net.InetSocketAddress
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
 class VoteManager(private val plugin: Joshymc) : Listener {
 
-    private var httpServer: HttpServer? = null
+    private var httpListener: VoteHttpListener? = null
     private var votifierServer: VotifierServer? = null
 
     private var enabled = false
     private var port = 8192
-    private var secretKey = "change-me-to-a-random-string"
     private var moneyReward = 25000.0
     private var claimBlockReward = 50
     private var itemRewards = listOf<String>()
@@ -38,7 +38,6 @@ class VoteManager(private val plugin: Joshymc) : Listener {
         }
 
         port = cfg.getInt("voting.port", 8192)
-        secretKey = cfg.getString("voting.secret-key", secretKey) ?: secretKey
         moneyReward = cfg.getDouble("voting.rewards.money", 25000.0)
         claimBlockReward = cfg.getInt("voting.rewards.claim-blocks", 50)
         itemRewards = cfg.getStringList("voting.rewards.items")
@@ -62,12 +61,12 @@ class VoteManager(private val plugin: Joshymc) : Listener {
         startVotifierServer()
 
         plugin.server.pluginManager.registerEvents(this, plugin)
-        plugin.logger.info("[Vote] VoteManager started on port $port.")
+        plugin.logger.info("[Vote] VoteManager started.")
     }
 
     fun stop() {
-        httpServer?.stop(0)
-        httpServer = null
+        httpListener?.stop()
+        httpListener = null
         votifierServer?.stop()
         votifierServer = null
     }
@@ -83,27 +82,37 @@ class VoteManager(private val plugin: Joshymc) : Listener {
             return
         }
         val votifierPort = cfg.getInt("voting.votifier.port", 8193)
+        val bindAddress = cfg.getString("voting.votifier.bind-address", "")
 
-        val tokens = mutableMapOf<String, String>()
+        // Issue #1628: placeholder/weak v2 tokens never authenticate. v1 (RSA, key pair generated
+        // per install) still works without any token.
+        val configured = LinkedHashMap<String, String?>()
         val section = cfg.getConfigurationSection("voting.votifier.tokens")
         if (section != null) {
-            for (key in section.getKeys(false)) {
-                val value = section.getString(key) ?: continue
-                if (value.isNotBlank()) tokens[key] = value
-            }
+            for (key in section.getKeys(false)) configured[key] = section.getString(key)
         }
+        val filtered = VoteSecurity.filterTokens(configured)
+        for ((name, problem) in filtered.rejected) {
+            plugin.logger.warning(
+                "[Vote] Votifier v2 token '$name' ${problem.describe}; it is ignored and votes signed with it are refused. " +
+                    "Set voting.votifier.tokens.$name to a random value of at least ${VoteSecurity.MIN_SECRET_LENGTH} characters " +
+                    "(e.g. the output of `openssl rand -hex 32`), or remove it."
+            )
+        }
+        val tokens = filtered.accepted
 
-        val keyPair = VotifierServer.loadOrGenerateKeyPair(plugin)
+        val keyPair = VotifierServer.loadOrGenerateKeyPair(File(plugin.dataFolder, "votifier"), plugin.logger)
 
         try {
-            val server = VotifierServer(plugin, votifierPort, keyPair, tokens) { username, service ->
+            val server = VotifierServer(plugin.logger, bindAddress, votifierPort, keyPair, tokens) { username, service ->
                 Bukkit.getScheduler().runTask(plugin, Runnable {
                     processVote(username, service)
                 })
             }
             server.start()
             votifierServer = server
-            plugin.logger.info("[Vote] Votifier listener bound to :$votifierPort (${tokens.size} v2 token(s))")
+            val where = if (bindAddress.isNullOrBlank()) "all interfaces" else bindAddress
+            plugin.logger.info("[Vote] Votifier listener bound to $where:$votifierPort (v1 RSA + ${tokens.size} v2 token(s))")
         } catch (e: Exception) {
             plugin.logger.warning("[Vote] Failed to start Votifier listener on :$votifierPort — ${e.message}")
         }
@@ -144,61 +153,44 @@ class VoteManager(private val plugin: Joshymc) : Listener {
     //  HTTP SERVER
     // ══════════════════════════════════════════════════════════
 
+    /**
+     * Issue #1628: the HTTP callback is off unless `voting.http-listener.enabled` is true, and
+     * refuses to bind (fails closed, with an admin warning) while `voting.secret-key` is blank,
+     * a placeholder or weak. The key is never logged.
+     */
     private fun startHttpServer() {
-        val server = HttpServer.create(InetSocketAddress(port), 0)
-
-        server.createContext("/vote") { exchange ->
-            try {
-                val query = exchange.requestURI.query ?: ""
-                val params = parseQueryParams(query)
-                val username = params["username"]
-                val key = params["key"]
-                val service = params["service"] ?: "Unknown"
-
-                if (key != secretKey) {
-                    val response = "Invalid key"
-                    exchange.sendResponseHeaders(403, response.length.toLong())
-                    exchange.responseBody.use { it.write(response.toByteArray()) }
-                    return@createContext
-                }
-
-                if (username.isNullOrBlank()) {
-                    val response = "Missing username"
-                    exchange.sendResponseHeaders(400, response.length.toLong())
-                    exchange.responseBody.use { it.write(response.toByteArray()) }
-                    return@createContext
-                }
-
-                // Process vote on the main thread
-                Bukkit.getScheduler().runTask(plugin, Runnable {
-                    processVote(username, service)
-                })
-
-                val response = "Vote registered"
-                exchange.sendResponseHeaders(200, response.length.toLong())
-                exchange.responseBody.use { it.write(response.toByteArray()) }
-            } catch (e: Exception) {
-                plugin.logger.warning("[Vote] Error handling vote request: ${e.message}")
-                val response = "Internal error"
-                exchange.sendResponseHeaders(500, response.length.toLong())
-                exchange.responseBody.use { it.write(response.toByteArray()) }
+        val cfg = plugin.config
+        val enabledFlag = cfg.getBoolean("voting.http-listener.enabled", false)
+        val key = cfg.getString("voting.secret-key", "")
+        when (val decision = VoteSecurity.httpListener(enabledFlag, key)) {
+            VoteSecurity.ListenerDecision.Disabled -> {
+                plugin.logger.info("[Vote] HTTP vote callback disabled (voting.http-listener.enabled: false); no port bound.")
+                return
             }
+            is VoteSecurity.ListenerDecision.Refused -> {
+                plugin.logger.severe(
+                    "[Vote] HTTP vote callback NOT started: voting.secret-key ${decision.problem.describe}. " +
+                        "No port was bound and no HTTP votes are accepted. To use it, set voting.secret-key to a random value " +
+                        "of at least ${VoteSecurity.MIN_SECRET_LENGTH} characters (e.g. the output of `openssl rand -hex 32`), " +
+                        "put the same key in your vote site, then restart. Otherwise set voting.http-listener.enabled: false."
+                )
+                return
+            }
+            VoteSecurity.ListenerDecision.Start -> Unit
         }
 
-        server.executor = null
-        server.start()
-        httpServer = server
-    }
-
-    private fun parseQueryParams(query: String): Map<String, String> {
-        if (query.isBlank()) return emptyMap()
-        return query.split("&").mapNotNull { param ->
-            val parts = param.split("=", limit = 2)
-            if (parts.size == 2) {
-                java.net.URLDecoder.decode(parts[0], "UTF-8") to
-                    java.net.URLDecoder.decode(parts[1], "UTF-8")
-            } else null
-        }.toMap()
+        val bindAddress = cfg.getString("voting.http-listener.bind-address", "")
+        val listener = VoteHttpListener(bindAddress, port, key!!, plugin.logger) { username, service ->
+            Bukkit.getScheduler().runTask(plugin, Runnable { processVote(username, service) })
+        }
+        try {
+            val bound = listener.start()
+            httpListener = listener
+            val where = if (bindAddress.isNullOrBlank()) "all interfaces" else bindAddress
+            plugin.logger.info("[Vote] HTTP vote callback listening on $where:${bound.port}${VoteHttpListener.PATH}.")
+        } catch (e: Exception) {
+            plugin.logger.warning("[Vote] Failed to start the HTTP vote callback on port $port: ${e.message}")
+        }
     }
 
     // ══════════════════════════════════════════════════════════
